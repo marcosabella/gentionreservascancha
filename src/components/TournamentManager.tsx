@@ -1,3 +1,6 @@
+import PlayerEditForm from './PlayerEditForm';
+import { tournamentRegistrationPreview } from '../utils/tournamentRegistration';
+import { formatCurrency } from '../utils/timeSlots';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../config/AccessContext';
 import { Check, GitBranch, List, Plus, Save, Search, Trash2, Trophy, User, Users, X } from 'lucide-react';
@@ -17,7 +20,10 @@ interface TournamentManagerProps {
   isAdmin: boolean;
   canDelete?: boolean;
   isEmployee?: boolean;
-  onSave: (tournament: Omit<Tournament, 'id' | 'createdAt'> & { id?: string }) => void;
+  registrationBillingAvailable?: boolean;
+  onSave: (tournament: Omit<Tournament, 'id' | 'createdAt'> & { id?: string }) => Promise<Tournament | undefined>;
+  onCreatePlayer?: (player: Omit<PlayerProfile, 'id' | 'createdAt' | 'totalBookings' | 'lastBooking'> & { id?: string }) => Promise<PlayerProfile>;
+  onGenerateRegistrations?: (tournament: Tournament) => Promise<{ count: number; tournament: Tournament }>;
   onDelete: (tournamentId: string) => void;
 }
 
@@ -54,13 +60,44 @@ type PairSearchTarget = 'player1' | 'player2' | 'complete' | 'editPlayer1' | 'ed
 
 const TournamentManager: React.FC<TournamentManagerProps> = ({
   tournaments,
-  players,
+  players: registeredPlayers,
   isAdmin,
   canDelete = true,
   isEmployee = false,
+  registrationBillingAvailable = true,
   onSave,
+  onCreatePlayer,
+  onGenerateRegistrations,
   onDelete
 }) => {
+  const [createdPlayers, setCreatedPlayers] = useState<PlayerProfile[]>([]);
+  const players = [...registeredPlayers, ...createdPlayers.filter(player => !registeredPlayers.some(item => item.id === player.id))];
+  const [showNewPlayer, setShowNewPlayer] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [showRegistrationReview, setShowRegistrationReview] = useState(false);
+  const persistDraft = async (next: typeof draft) => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveMessage('Guardando...');
+    try {
+      const saved = await onSave(next);
+      if (!saved) { setSaveMessage('No se pudo guardar. Intenta nuevamente.'); return false; }
+      setDraft(saved);
+      setSelectedId(saved.id);
+      setSaveMessage('Cambios guardados');
+      return true;
+    } catch {
+      setSaveMessage('No se pudo guardar. Intenta nuevamente.');
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const activeTournaments = useMemo(
     () => tournaments.filter(tournament => tournament.isActive || isEmployee),
     [tournaments, isEmployee]
@@ -86,6 +123,28 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const bracketRef = useRef<HTMLDivElement | null>(null);
   const bracketMatchRefs = useRef(new Map<string, HTMLDivElement>());
   const [bracketConnections, setBracketConnections] = useState<string[]>([]);
+  const registrationPreview = tournamentRegistrationPreview(draft, players);
+  const generateRegistrations = async () => {
+    if (savingRef.current || !registrationBillingAvailable || !onGenerateRegistrations || !registrationPreview.validFee || registrationPreview.blocked.length || !registrationPreview.pending.length) return;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveMessage('Generando inscripciones...');
+    try {
+      const saved = await onSave(draft);
+      if (!saved) { setSaveMessage('No se pudo guardar el torneo. No se generaron inscripciones.'); return; }
+      setDraft(saved);
+      setSelectedId(saved.id);
+      const result = await onGenerateRegistrations(saved);
+      setDraft(result.tournament);
+      setShowRegistrationReview(false);
+      setSaveMessage(result.count > 0 ? `${result.count} inscripciones generadas en Ventas y Cuenta Corriente.` : 'Las inscripciones ya estaban generadas. No se duplicaron cargos.');
+    } catch (error) {
+      setSaveMessage(error && typeof error === 'object' && 'message' in error ? String(error.message) : 'No se pudieron generar las inscripciones.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
 
   const playerTournament = activeTournaments.find(tournament => tournament.id === selectedId) || activeTournament;
   const readOnlyTournament = isAdmin ? draft : playerTournament;
@@ -178,6 +237,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   };
 
   const selectTournament = (id: string) => {
+    setShowRegistrationReview(false);
+    setSaveMessage('');
     setSelectedId(id);
     const tournament = tournaments.find(item => item.id === id);
     setDraft(tournament || createEmptyTournament());
@@ -195,7 +256,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
     );
   };
 
-  const addPair = () => {
+  const addPair = async () => {
     const player1 = players.find(player => player.id === pairPlayer1);
     const player2 = pairPlayer2 ? players.find(player => player.id === pairPlayer2) : undefined;
 
@@ -224,7 +285,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       player2Name: player2?.name
     };
 
-    updateDraft({ pairs: [...draft.pairs, pair] });
+    if (!await persistDraft({ ...draft, pairs: [...draft.pairs, pair] })) return;
     setPairPlayer1('');
     setPairPlayer2('');
   };
@@ -243,7 +304,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
     setPairSearchSubmittedTerm('');
   };
 
-  const selectPairSearchPlayer = (player: PlayerProfile) => {
+  const selectPairSearchPlayer = async (player: PlayerProfile) => {
     if ((pairSearchTarget === 'editPlayer1' || pairSearchTarget === 'editPlayer2') && completingPairId) {
       const pair = draft.pairs.find(item => item.id === completingPairId);
 
@@ -262,7 +323,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
         return;
       }
 
-      updateDraft({
+      if (!await persistDraft({
+        ...draft,
         pairs: draft.pairs.map(item => {
           if (item.id !== completingPairId) return item;
 
@@ -270,7 +332,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             ? { ...item, player1Id: player.id, player1Name: player.name }
             : { ...item, player2Id: player.id, player2Name: player.name };
         })
-      });
+      })) return;
       closePairSearch();
       return;
     }
@@ -290,13 +352,14 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
         return;
       }
 
-      updateDraft({
+      if (!await persistDraft({
+        ...draft,
         pairs: draft.pairs.map(item =>
           item.id === completingPairId
             ? { ...item, player2Id: player.id, player2Name: player.name }
             : item
         )
-      });
+      })) return;
       closePairSearch();
       return;
     }
@@ -878,7 +941,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   };
 
   return (
-    <div className="min-w-0 space-y-6">
+    <fieldset disabled={saving} className="min-w-0 space-y-6">
+      {isAdmin && <p role="status" className="text-sm text-gray-600">{saveMessage || "Los jugadores se guardan al agregar la pareja a la lista."}</p>}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Torneos</h2>
@@ -900,7 +964,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
               ))}
             </select>
             <button
-              onClick={() => onSave(draft)}
+              onClick={() => void persistDraft(draft)}
               className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
             >
               <Save className="w-4 h-4" />
@@ -960,6 +1024,35 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           </label>
         </div>
       </div>
+
+      {isAdmin && <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-4" aria-label="Inscripciones del torneo">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Inscripciones</h3>
+            <label htmlFor="tournament-registration-fee" className="block mt-3 text-sm font-medium text-gray-700">Importe por jugador</label>
+            <input id="tournament-registration-fee" type="number" min="0" step="0.01" value={draft.registrationFee ?? 0}
+              disabled={!registrationBillingAvailable}
+              onChange={event => updateDraft({ registrationFee: Number(event.target.value) })}
+              className="mt-1 w-48 border border-gray-300 rounded-lg px-3 py-2" />
+          </div>
+          {registrationBillingAvailable && onGenerateRegistrations && <button type="button" onClick={() => { setSaveMessage(''); setShowRegistrationReview(true); }}
+            disabled={!registrationPreview.validFee || !registrationPreview.pending.length}
+            className="rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+            Generar inscripciones
+          </button>}
+        </div>
+        <p className="text-sm text-gray-600">Agregar o cambiar jugadores no genera cargos. Cuando confirmes la lista, generá una venta en cuenta corriente por jugador. Los cobros se registran desde Cuenta Corriente, como siempre.</p>
+        <p className="text-sm text-gray-700">{registrationPreview.pending.length} por generar · {registrationPreview.alreadyGenerated} ya generadas en la lista actual · Total a generar: <strong>{formatCurrency(registrationPreview.total)}</strong></p>
+        {!registrationBillingAvailable ? <p className="text-sm text-amber-800">La generación de inscripciones todavía no está habilitada en la base conectada. Podés seguir gestionando los jugadores y las parejas.</p> : !onGenerateRegistrations && <p className="text-sm text-amber-800">Necesitás permiso para registrar ventas para generar las inscripciones.</p>}
+        {(draft.registrations?.length || 0) > 0 && <>
+          <p className="text-sm text-amber-800">Cambiar parejas, quitar jugadores o modificar el precio no modifica las ventas ya generadas. Una venta eliminada no se vuelve a generar automáticamente.</p>
+          <div className="max-h-56 overflow-auto rounded-lg border border-gray-200">
+            <table className="w-full text-sm"><thead className="bg-gray-50"><tr><th className="p-3 text-left">Jugador</th><th className="p-3 text-right">Inscripción generada</th><th className="p-3 text-left">Venta</th></tr></thead>
+              <tbody>{draft.registrations!.map(item => <tr key={item.playerId} className="border-t border-gray-100"><td className="p-3">{item.playerName}</td><td className="p-3 text-right whitespace-nowrap">{formatCurrency(item.amount)}</td><td className="p-3">{item.saleId ? 'Generada en cuenta corriente' : 'Venta eliminada'}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>}
+      </section>}
 
       <div className="bg-white rounded-xl border border-gray-200 p-2">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -1456,7 +1549,43 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       </section>
       )}
 
-      {pairSearchTarget && (
+      {showRegistrationReview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="registration-review-title" className="max-h-[85dvh] w-full max-w-xl overflow-auto rounded-xl bg-white p-6 shadow-2xl space-y-4">
+          <h3 id="registration-review-title" className="text-xl font-bold text-gray-900">Generar inscripciones — {draft.name}</h3>
+          <p className="text-sm text-gray-600">Se creará una venta directa en cuenta corriente por cada jugador pendiente. Esta acción no registra cobros ni activa el torneo.</p>
+          {saveMessage && <p role="status" className="text-sm text-gray-700">{saveMessage}</p>}
+          <p>{registrationPreview.pending.length} jugadores × {formatCurrency(registrationPreview.fee)} = <strong>{formatCurrency(registrationPreview.total)}</strong></p>
+          <ul className="divide-y divide-gray-100">{registrationPreview.pending.map(item => <li key={item.id} className="py-2 flex justify-between gap-3"><span>{item.name}</span><span className={item.player?.currentAccountEnabled ? 'text-green-700' : 'text-red-700'}>{item.player?.currentAccountEnabled ? formatCurrency(registrationPreview.fee) : 'Cuenta corriente no habilitada'}</span></li>)}</ul>
+          {registrationPreview.alreadyGenerated > 0 && <p className="text-sm text-gray-600">Se omiten {registrationPreview.alreadyGenerated} inscripciones ya generadas.</p>}
+          {registrationPreview.blocked.length > 0 && <p role="alert" className="text-sm text-red-700">Habilitá la cuenta corriente de los jugadores indicados desde Jugadores antes de generar. No se creará un lote parcial.</p>}
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <button type="button" onClick={() => setShowRegistrationReview(false)} className="rounded-lg border border-gray-300 px-4 py-2">Volver</button>
+            <button type="button" onClick={() => void generateRegistrations()} disabled={registrationPreview.blocked.length > 0 || !registrationPreview.validFee || !registrationPreview.pending.length}
+              className="rounded-lg bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700 disabled:opacity-50">Confirmar generación</button>
+          </div>
+        </div>
+      </div>}
+      {showNewPlayer && onCreatePlayer && (
+        <PlayerEditForm onCancel={() => setShowNewPlayer(false)} onSave={async data => {
+          if (savingRef.current) return;
+          savingRef.current = true;
+          setSaving(true);
+          try {
+            const player = await onCreatePlayer(data);
+            setCreatedPlayers(previous => [...previous, player]);
+            setShowNewPlayer(false);
+            savingRef.current = false;
+            setSaving(false);
+            await selectPairSearchPlayer(player);
+          } catch (error) {
+            alert(error instanceof Error ? error.message : 'No se pudo registrar el jugador.');
+          } finally {
+            savingRef.current = false;
+            setSaving(false);
+          }
+        }} />
+      )}
+      {pairSearchTarget && !showNewPlayer && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden">
             <div className="p-6 space-y-4">
@@ -1533,7 +1662,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
                 )}
               </div>
 
-              <div className="flex justify-end pt-4 border-t">
+              <div className="flex justify-between gap-2 pt-4 border-t">
+                {onCreatePlayer && <button type="button" onClick={() => setShowNewPlayer(true)} className="px-4 py-2 bg-green-600 text-white rounded-lg">Registrar nuevo jugador</button>}
                 <button
                   onClick={closePairSearch}
                   className="px-6 py-2 bg-gray-600 text-white rounded-lg font-medium hover:bg-gray-700"
@@ -1545,7 +1675,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </fieldset>
   );
 };
 

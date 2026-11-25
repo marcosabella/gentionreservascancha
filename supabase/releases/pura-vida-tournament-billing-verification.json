@@ -1,0 +1,38 @@
+{
+  "client": "pura-vida",
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "account_entries": 67,
+    "cash_movements": 205,
+    "fee_column": false,
+    "generation_rpc": null,
+    "migration": null,
+    "players": 198,
+    "registry_table": null,
+    "sales": 23,
+    "stock_movements": 0,
+    "stock_prerequisite": true,
+    "tournaments": 0
+  },
+  "after": {
+    "account_entries": 67,
+    "cash_movements": 205,
+    "fee_column": true,
+    "generation_rpc": "generate_tournament_registrations(uuid,uuid[],numeric)",
+    "migration": "tournament_registrations",
+    "players": 198,
+    "registry_table": "tournament_registrations",
+    "sales": 23,
+    "stock_movements": 0,
+    "stock_prerequisite": true,
+    "tournaments": 0
+  },
+  "checks": {
+    "anonymous_execute": false,
+    "authenticated_execute": true,
+    "direct_registry_insert": false,
+    "registrations": 0,
+    "registry_rls": true
+  },
+  "at": "2026-11-25T13:29:43.903Z"
+}

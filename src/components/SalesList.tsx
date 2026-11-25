@@ -2,7 +2,8 @@ import { ActionButton } from '../config/AccessContext';
 import React, { useState } from 'react';
 import Pagination from './Pagination';
 import { usePagination } from '../hooks/usePagination';
-import { CreditCard, Plus, Search, Calendar, Filter, Eye, Trash2, CreditCard as Edit } from 'lucide-react';
+import { CreditCard, Plus, Search, Calendar, Filter, Eye, Trash2, Printer, CreditCard as Edit } from 'lucide-react';
+import { printSaleTicket } from '../utils/saleTicket';
 import { Sale, Booking } from '../types';
 import { formatCurrency, formatDate } from '../utils/timeSlots';
 import { getSalePaymentTotals, isSaleInPeriod, matchesSalePayment, salesPaymentMethods, summarizeSales } from '../utils/salesReport';
@@ -307,6 +308,13 @@ const SalesList: React.FC<SalesListProps> = ({
                     >
                       <Eye className="w-4 h-4" />
                     </button>
+                    {(
+                      <button type="button" onClick={() => printSaleTicket(sale)}
+                        title="Imprimir ticket (80 mm)" aria-label="Imprimir ticket (80 mm)"
+                        className="inline-flex items-center px-2 py-1 bg-gray-700 text-white rounded hover:bg-gray-800 transition-colors">
+                        <Printer className="w-4 h-4" />
+                      </button>
+                    )}
                     {!isSyntheticBookingSale(sale) && (
                       <ActionButton permission="sales.edit"
                         onClick={() => onEditSale(sale)}

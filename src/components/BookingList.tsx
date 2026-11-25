@@ -1,6 +1,7 @@
 import { ActionButton } from '../config/AccessContext';
 import React, { useMemo, useState } from 'react';
-import { Calendar, Clock, User, Trash2, Filter, Users, CheckCircle, Settings, Eye, Search, MapPin, ChevronRight } from 'lucide-react';
+import { Calendar, Clock, User, Trash2, Filter, Users, CheckCircle, Settings, Eye, Search, MapPin, ChevronRight, Printer } from 'lucide-react';
+import { bookingToTicketSale, printSaleTicket } from '../utils/saleTicket';
 import { Booking, AuthUser } from '../types';
 import { formatCurrency, formatDate } from '../utils/timeSlots';
 import { getArgentinaDateString } from '../utils/date';
@@ -493,6 +494,11 @@ const BookingList: React.FC<BookingListProps> = ({ bookings, user, onBookingCanc
                           <Eye className="w-3 h-3" />
                         </button>
 
+                        {booking.status === 'completed' && <button type="button" onClick={() => printSaleTicket(bookingToTicketSale(booking))}
+                          title="Imprimir ticket (80 mm)" aria-label="Imprimir ticket (80 mm)"
+                          className="inline-flex items-center px-2 py-1 bg-gray-700 text-white rounded hover:bg-gray-800 transition-colors">
+                          <Printer className="w-3 h-3" />
+                        </button>}
                         {/* Gestionar jugadores y consumibles */}
                         {canEditBooking(booking) && (user?.role === 'admin' || user?.role === 'employee') && (
                           <ActionButton permission="bookings.edit"

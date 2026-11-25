@@ -1,4 +1,6 @@
 import React from 'react';
+import { Printer } from 'lucide-react';
+import { bookingToTicketSale, printSaleTicket } from '../utils/saleTicket';
 import { Booking } from '../types';
 import { calculatePlayerCost, formatCurrency, formatDate } from '../utils/timeSlots';
 import { playerPaymentAmount } from '../utils/bookingPayments';
@@ -37,6 +39,10 @@ const BookingDetailContent: React.FC<BookingDetailContentProps> = ({ booking, ge
 
   return (
     <div className="space-y-4 text-sm text-gray-700">
+      {booking.status === 'completed' && <button type="button" onClick={() => printSaleTicket(bookingToTicketSale(booking))}
+        className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700">
+        <Printer className="w-4 h-4" /> Imprimir ticket (80 mm)
+      </button>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
         <p><span className="font-semibold">Cancha:</span> {booking.courtName}</p>
         <p><span className="font-semibold">Fecha:</span> {formatDate(booking.date)}</p>

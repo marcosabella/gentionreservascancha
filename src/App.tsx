@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { buildTournamentRegistrationBatch, tournamentRegistrationPreview } from './utils/tournamentRegistration';
 import { getSaleShares, saleParticipantAmounts } from './utils/saleDistribution';
 import { AccessContext } from './config/AccessContext';
 import { hasPermission, tabPermissions } from './config/permissions';
@@ -78,6 +79,7 @@ import { stockService } from './services/stockService';
 const operationError = (error: unknown, fallback: string) => error && typeof error === 'object' && 'message' in error ? String(error.message) : fallback;
 
 function App() {
+  const generatingTournamentRegistrations = useRef(false);
   const { user, loading: authLoading, error: authError, signIn, signOut, createUserAccount, updateUserRole, updatePassword, getAllUsers, toggleUserStatus, deleteUser, resetUserPassword, isAdmin, isPlayer, isAuthenticated } = useAuth();
   
   const isEmployee = () => user?.role === 'employee';
@@ -94,6 +96,7 @@ function App() {
     recurringBookings: dbRecurringBookings,
     courtUnavailabilities: dbCourtUnavailabilities,
     tournaments: dbTournaments,
+    tournamentBillingAvailable,
     sales: dbSales,
     currentAccountEntries: dbCurrentAccountEntries,
     loading: dataLoading,
@@ -1197,6 +1200,16 @@ function App() {
     }
   };
 
+  const handleTournamentPlayerCreate = async (data: Omit<PlayerProfile, 'id' | 'createdAt' | 'totalBookings' | 'lastBooking'> & { id?: string }) => {
+    if (!allowEmployee('players.create')) throw new Error('No tenés permiso para registrar jugadores.');
+    const { id: _id, ...playerData } = data;
+    const player: PlayerProfile = isSupabaseDataReady
+      ? await playersService.create(playerData)
+      : { ...playerData, id: crypto.randomUUID(), createdAt: new Date().toISOString(), totalBookings: 0 };
+    setDbPlayers(previous => [...previous, player]);
+    return player;
+  };
+
   // Tournament management
   const handleTournamentSave = async (tournamentData: Omit<Tournament, 'id' | 'createdAt'> & { id?: string }) => {
     if (!allowEmployee('tournaments.manage')) { alert('No tenés permiso para realizar esta acción'); return; }
@@ -1207,9 +1220,11 @@ function App() {
           setDbTournaments(prev => prev.map(tournament =>
             tournament.id === tournamentData.id ? updatedTournament : tournament
           ));
+          return updatedTournament;
         } else {
           const newTournament = await tournamentsService.create(tournamentData);
           setDbTournaments(prev => [...prev, newTournament]);
+          return newTournament;
         }
       } else {
         if (tournamentData.id) {
@@ -1218,6 +1233,7 @@ function App() {
               ? { ...tournament, ...tournamentData }
               : tournament
           ));
+          return { ...tournamentData, id: tournamentData.id, createdAt: localTournaments.find(item => item.id === tournamentData.id)?.createdAt || new Date().toISOString() };
         } else {
           const newTournament: Tournament = {
             ...tournamentData,
@@ -1225,6 +1241,7 @@ function App() {
             createdAt: new Date().toISOString()
           };
           setLocalTournaments(prev => [...prev, newTournament]);
+          return newTournament;
         }
       }
     } catch (error) {
@@ -1233,8 +1250,35 @@ function App() {
     }
   };
 
+  const handleGenerateTournamentRegistrations = async (tournament: Tournament) => {
+    if (!allowEmployee('tournaments.manage') || !allowEmployee('sales.create')) throw new Error('No tenés permiso para generar inscripciones y ventas.');
+    if (isSupabaseConfigured && !isSupabaseDataReady) throw new Error('Esperá a que termine de cargar la base de datos antes de generar inscripciones.');
+    if (generatingTournamentRegistrations.current) throw new Error('Ya se están generando las inscripciones.');
+    generatingTournamentRegistrations.current = true;
+    try {
+      const preview = tournamentRegistrationPreview(tournament, currentPlayers);
+      if (isSupabaseDataReady) {
+        const result = await tournamentsService.generateRegistrations(tournament.id, preview.ids, preview.fee);
+        setDbTournaments(previous => previous.map(item => item.id === tournament.id ? result.tournament : item));
+        await refetchData();
+        return result;
+      }
+      const batch = buildTournamentRegistrationBatch(tournament, currentPlayers, new Date());
+      setLocalSales(previous => [...previous, ...batch.sales]);
+      setLocalCurrentAccountEntries(previous => [...previous, ...batch.entries]);
+      setLocalTournaments(previous => previous.map(item => item.id === tournament.id ? batch.tournament : item));
+      return { count: batch.sales.length, tournament: batch.tournament };
+    } finally {
+      generatingTournamentRegistrations.current = false;
+    }
+  };
+
   const handleTournamentDelete = async (tournamentId: string) => {
     if (!allowEmployee('tournaments.delete')) { alert('No tenés permiso para realizar esta acción'); return; }
+    if (currentTournaments.find(item => item.id === tournamentId)?.registrations?.length) {
+      alert('El torneo tiene inscripciones generadas. Conservá el torneo para mantener la relación con sus ventas y cuentas corrientes.');
+      return;
+    }
     if (!confirm('Seguro que quieres eliminar este torneo?')) return;
 
     try {
@@ -1642,6 +1686,9 @@ function App() {
               canDelete={can('tournaments.delete')}
               isEmployee={isEmployee()}
               onSave={handleTournamentSave}
+              registrationBillingAvailable={tournamentBillingAvailable}
+              onGenerateRegistrations={can('sales.create') && tournamentBillingAvailable ? handleGenerateTournamentRegistrations : undefined}
+              onCreatePlayer={can('players.create') ? handleTournamentPlayerCreate : undefined}
               onDelete={handleTournamentDelete}
             />
           )}

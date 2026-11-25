@@ -43,7 +43,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
   const [showConsumableSearch, setShowConsumableSearch] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [participants, setParticipants] = useState<SaleParticipant[]>(() => sale?.distribution?.participants.map(person => ({ ...person, paymentMethod: person.paymentMethod || sale.paymentMethod })) || [{ id: sale?.customer.id || crypto.randomUUID(), name: sale?.customer.name || 'Consumidor Final', registered: sale?.customerType === 'registered', email: sale?.customer.email, phone: sale?.customer.phone, paymentMethod: sale?.paymentMethod || 'cash' }]);
-  const [assignments, setAssignments] = useState<SaleDistribution['items']>(sale?.distribution?.items || []);
+  const [assignments, setAssignments] = useState<SaleDistribution['items']>(sale?.distribution && sale.distribution.participants.length > 1 ? sale.distribution.items : []);
   const distribution = { participants, items: assignments };
   const shares = getSaleShares(formData.items, distribution);
 
@@ -57,7 +57,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
   const removeParticipant = (id: string) => {
     const remaining = participants.filter(person => person.id !== id);
     setParticipants(remaining.length ? remaining : [{ id: crypto.randomUUID(), name: 'Consumidor Final', registered: false, paymentMethod: 'cash' }]);
-    setAssignments(previous => previous.map(item => ({ ...item, assignedToPlayers: item.assignedToPlayers.filter(personId => personId !== id) })));
+    setAssignments(previous => remaining.length <= 1 ? [] : previous.map(item => ({ ...item, assignedToPlayers: item.assignedToPlayers.filter(personId => personId !== id) })));
     if (!remaining.length) handleResetToConsumidorFinal();
     if (remaining.length) {
       const first = remaining[0];
@@ -311,7 +311,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
                               </button>
                             </td>
                           </tr>
-                          {participants.length > 0 && <tr><td colSpan={5} className="px-3 pb-3">
+                          {participants.length > 1 && <tr><td colSpan={5} className="px-3 pb-3">
                             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assignments.find(row => row.consumableId === item.consumableId)?.splitBetweenPlayers ?? true} onChange={event => updateAssignment(item.consumableId, { splitBetweenPlayers: event.target.checked })} />Dividir {item.name} entre todos</label>
                             {assignments.find(row => row.consumableId === item.consumableId)?.splitBetweenPlayers === false && <div className="mt-2 flex flex-wrap gap-3">{participants.map(person => {
                               const selected = assignments.find(row => row.consumableId === item.consumableId)?.assignedToPlayers || [];

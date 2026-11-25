@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, Calendar, Clock, User, CreditCard, FileText, Users, ShoppingCart } from 'lucide-react';
+import { X, Calendar, Clock, User, CreditCard, FileText, Users, ShoppingCart, Printer } from 'lucide-react';
+import { printSaleTicket } from '../utils/saleTicket';
 import { Sale } from '../types';
 import { getSaleShares, saleNetTotal, saleComplimentaryTotal, saleParticipantAmounts } from '../utils/saleDistribution';
 import { playerPaymentAmount } from '../utils/bookingPayments';
@@ -68,6 +69,7 @@ const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose }) => {
 
   const getConsumptionAssignment = (itemId: string) => {
     if (sale.distribution) {
+      if (sale.distribution.participants.length <= 1) return null;
       const item = sale.items.find(row => row.id === itemId);
       const assignment = sale.distribution.items.find(row => row.consumableId === item?.consumableId);
       if (!assignment || assignment.splitBetweenPlayers) return 'Dividido entre todos';
@@ -311,6 +313,10 @@ const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose }) => {
             </div>
           </div>
 
+          {<button type="button" onClick={() => printSaleTicket(sale)}
+            className="mt-6 w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700">
+            <Printer className="w-5 h-5" /> Imprimir ticket (80 mm)
+          </button>}
           {/* Close Button */}
           <div className="mt-6">
             <button

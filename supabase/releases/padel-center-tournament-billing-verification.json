@@ -1,0 +1,38 @@
+{
+  "client": "padel-center",
+  "project": "zcixnnzxxkylotbjudhk",
+  "before": {
+    "account_entries": 140,
+    "cash_movements": 87,
+    "fee_column": false,
+    "generation_rpc": null,
+    "migration": null,
+    "players": 336,
+    "registry_table": null,
+    "sales": 283,
+    "stock_movements": 0,
+    "stock_prerequisite": true,
+    "tournaments": 8
+  },
+  "after": {
+    "account_entries": 140,
+    "cash_movements": 87,
+    "fee_column": true,
+    "generation_rpc": "generate_tournament_registrations(uuid,uuid[],numeric)",
+    "migration": "tournament_registrations",
+    "players": 336,
+    "registry_table": "tournament_registrations",
+    "sales": 283,
+    "stock_movements": 0,
+    "stock_prerequisite": true,
+    "tournaments": 8
+  },
+  "checks": {
+    "anonymous_execute": false,
+    "authenticated_execute": true,
+    "direct_registry_insert": false,
+    "registrations": 0,
+    "registry_rls": true
+  },
+  "at": "2026-11-25T13:29:20.180Z"
+}

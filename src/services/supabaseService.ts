@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { saveTournamentRow, tournamentFromRow as mapTournament } from './tournamentData';
 import { bookingFromRow } from '../utils/bookingRow';
 
 // Employees use atomic RPCs for operations that also modify related records.
@@ -717,53 +718,23 @@ export const courtUnavailabilitiesService = {
 };
 
 // Tournaments
-const mapTournament = (data: any): Tournament => ({
-  id: data.id,
-  name: data.name,
-  isActive: data.is_active,
-  pairs: data.pairs || [],
-  zones: data.zones || [],
-  playoffRounds: data.playoff_rounds || [],
-  matches: data.matches || [],
-  createdAt: data.created_at
-});
-
 export const tournamentsService = {
   async create(tournament: Omit<Tournament, 'id' | 'createdAt'>) {
-    const { data, error } = await supabase
-      .from('tournaments')
-      .insert({
-        name: tournament.name,
-        is_active: tournament.isActive,
-        pairs: tournament.pairs,
-        zones: tournament.zones,
-        playoff_rounds: tournament.playoffRounds,
-        matches: tournament.matches
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    return mapTournament(data);
+    return saveTournamentRow(supabase, tournament);
   },
 
   async update(id: string, tournament: Partial<Tournament>) {
-    const { data, error } = await supabase
-      .from('tournaments')
-      .update({
-        name: tournament.name,
-        is_active: tournament.isActive,
-        pairs: tournament.pairs,
-        zones: tournament.zones,
-        playoff_rounds: tournament.playoffRounds,
-        matches: tournament.matches
-      })
-      .eq('id', id)
-      .select()
-      .single();
+    return saveTournamentRow(supabase, tournament, id);
+  },
 
+  async generateRegistrations(id: string, playerIds: string[], fee: number) {
+    const { data: count, error } = await supabase.rpc('generate_tournament_registrations', {
+      target: id, expected_players: playerIds, expected_fee: fee,
+    });
     if (error) throw error;
-    return mapTournament(data);
+    const { data, error: loadError } = await supabase.from('tournaments').select('*, tournament_registrations(*)').eq('id', id).single();
+    if (loadError) throw loadError;
+    return { count: Number(count), tournament: mapTournament(data) };
   },
 
   async delete(id: string) {

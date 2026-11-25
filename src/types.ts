@@ -277,6 +277,16 @@ export interface Tournament {
   zones: TournamentZone[];
   playoffRounds: TournamentPlayoffRound[];
   matches: TournamentMatch[];
+  registrationFee?: number;
+  registrations?: TournamentRegistration[];
+  createdAt: string;
+}
+
+export interface TournamentRegistration {
+  playerId: string;
+  playerName: string;
+  amount: number;
+  saleId: string | null;
   createdAt: string;
 }
 

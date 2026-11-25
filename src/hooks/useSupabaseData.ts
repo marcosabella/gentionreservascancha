@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { canReadEmployeeTable } from '../config/permissions';
 import type { AuthUser } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { loadTournamentRows, tournamentFromRow } from '../services/tournamentData';
 import {
   Court,
   PlayerProfile,
@@ -29,6 +30,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
   const [recurringBookings, setRecurringBookings] = useState<RecurringBooking[]>([]);
   const [courtUnavailabilities, setCourtUnavailabilities] = useState<CourtUnavailability[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [tournamentBillingAvailable, setTournamentBillingAvailable] = useState(false);
   const [sales, setSales] = useState<Sale[]>([]);
   const [currentAccountEntries, setCurrentAccountEntries] = useState<CurrentAccountEntry[]>([]);
   const [scheduleSettings, setScheduleSettings] = useState(defaultScheduleSettings);
@@ -44,6 +46,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
     setRecurringBookings([]);
     setCourtUnavailabilities([]);
     setTournaments([]);
+    setTournamentBillingAvailable(false);
     setSales([]);
     setCurrentAccountEntries([]);
     setScheduleSettings(defaultScheduleSettings);
@@ -239,23 +242,9 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
         createdAt: item.created_at
       })));
 
-      const { data: tournamentsData, error: tournamentsError } = canReadEmployeeTable(user, 'tournaments') ? await supabase
-        .from('tournaments')
-        .select('*')
-        .order('created_at', { ascending: false }) : { data: [], error: null };
-
-      if (tournamentsError) throw tournamentsError;
-
-      setTournaments((tournamentsData || []).map(tournament => ({
-        id: tournament.id,
-        name: tournament.name,
-        isActive: tournament.is_active,
-        pairs: tournament.pairs || [],
-        zones: tournament.zones || [],
-        playoffRounds: tournament.playoff_rounds || [],
-        matches: tournament.matches || [],
-        createdAt: tournament.created_at
-      })));
+      const tournamentResult = canReadEmployeeTable(user, 'tournaments') ? await loadTournamentRows(supabase) : { data: [], billingAvailable: false };
+      setTournaments(tournamentResult.data.map(tournamentFromRow));
+      setTournamentBillingAvailable(tournamentResult.billingAvailable);
 
       const { data: salesData, error: salesError } = canReadEmployeeTable(user, 'sales') ? await supabase
         .from('sales')
@@ -332,7 +321,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
       }
     } catch (err) {
       console.error('Error loading data from Supabase:', err);
-      setError(err instanceof Error ? err.message : 'Error cargando datos de Supabase');
+      setError(err && typeof err === 'object' && 'message' in err ? String(err.message) : 'Error cargando datos de Supabase');
     } finally {
       setLoading(false);
     }
@@ -366,6 +355,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
     recurringBookings,
     courtUnavailabilities,
     tournaments,
+    tournamentBillingAvailable,
     sales,
     currentAccountEntries,
     scheduleSettings,
