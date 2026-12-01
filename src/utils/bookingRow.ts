@@ -3,6 +3,7 @@ import type { Database } from '../lib/supabase';
 
 type Tables = Database['public']['Tables'];
 type BookingRow = Tables['bookings']['Row'] & {
+  stock_location_id?: string;
   booking_players?: Tables['booking_players']['Row'][];
   booking_consumptions?: Tables['booking_consumptions']['Row'][];
 };
@@ -10,6 +11,7 @@ type BookingRow = Tables['bookings']['Row'] & {
 export function bookingFromRow(row: BookingRow): Booking {
   return {
     id: row.id, courtId: row.court_id ?? '', courtName: row.court_name,
+    stockLocationId: row.stock_location_id,
     date: row.date, startTime: row.start_time, endTime: row.end_time,
     totalPrice: row.total_price, finalTotal: row.final_total ?? undefined,
     status: row.status as Booking['status'], isRecurring: row.is_recurring,

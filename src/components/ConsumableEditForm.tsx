@@ -1,5 +1,6 @@
 import { ActionButton, AccessContext } from '../config/AccessContext';
 import { hasPermission } from '../config/permissions';
+import { useInventory } from '../config/InventoryContext';
 import React, { useContext, useState } from 'react';
 import { Save, X, Package, Utensils, Coffee, Tag, Dumbbell, Gamepad2, Shirt, Zap, Droplets, Apple, Sandwich, Pizza, Cookie, Wine, Beer, Gift, Wrench, Shield, Heart, Settings } from 'lucide-react';
 import { ConsumableItem, ConsumableCategory } from '../types';
@@ -23,6 +24,12 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
   onCancel 
 }) => {
   const user = useContext(AccessContext);
+  const inventory = useInventory();
+  const [stockLocationId,setStockLocationId] = useState(consumable?.stockLocationId || inventory.activeLocationId);
+  const locationStock = inventory.balances.find(row=>row.product_id===consumable?.id && row.location_id===stockLocationId);
+  const sourceStockEnabled = inventory.available ? (locationStock?.stock_enabled ?? false) : (consumable?.stockEnabled ?? false);
+  const sourceStockMinimum = inventory.available ? (locationStock?.stock_minimum ?? 0) : (consumable?.stockMinimum ?? 0);
+  const sourceStockQuantity = inventory.available ? (locationStock?.stock_quantity ?? 0) : (consumable?.stockQuantity ?? 0);
   const canManageStock = hasPermission(user, 'products.stock');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +40,8 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
     category: consumable?.category || 'other',
     available: consumable?.available ?? true,
     icon: consumable?.icon || 'Package',
-    stockEnabled: consumable?.stockEnabled ?? false,
-    stockMinimum: consumable?.stockMinimum ?? 0,
+    stockEnabled: sourceStockEnabled,
+    stockMinimum: sourceStockMinimum,
     initialStock: ''
   });
   const [showCategoryManagement, setShowCategoryManagement] = useState(false);
@@ -64,10 +71,14 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    if (inventory.available && !inventory.locations.some(location=>location.id===stockLocationId)) {
+      setError('Seleccioná la sede a la que corresponde este stock.');return;
+    }
     
     const consumableData = {
       ...formData,
-      initialStock: formData.stockEnabled && !consumable?.stockEnabled ? Number(formData.initialStock) : undefined,
+      ...(inventory.available ? {stockLocationId} : {}),
+      initialStock: formData.stockEnabled && !sourceStockEnabled ? Number(formData.initialStock) : undefined,
       id: consumable?.id
     };
     
@@ -133,6 +144,21 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {inventory.available && <div className="space-y-2 rounded-lg bg-gray-50 p-3">
+              <label className="block text-sm font-semibold text-gray-800">Sede de destino del stock
+                <select aria-label="Sede de destino del stock" value={stockLocationId} disabled={saving || (user?.role!=='admin' && inventory.locations.length<=1)} onChange={event=>{
+                  if ((formData.initialStock.trim() || formData.stockEnabled!==sourceStockEnabled || formData.stockMinimum!==sourceStockMinimum) && !confirm('Cambiar de sede descartará la configuración de stock que todavía no guardaste. ¿Continuar?')) return;
+                  const id=event.target.value;
+                  const stock=inventory.balances.find(row=>row.product_id===consumable?.id && row.location_id===id);
+                  setStockLocationId(id);inventory.setActiveLocationId(id);
+                  setFormData(previous=>({...previous,stockEnabled:stock?.stock_enabled??false,stockMinimum:stock?.stock_minimum??0,initialStock:''}));
+                  setError('');
+                }} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+                  <option value="" disabled>Seleccionar sede</option>{inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+                </select>
+              </label>
+              <p className="text-xs text-gray-600">Las existencias se cargan en la sede seleccionada. El nombre, precio y disponibilidad del producto se comparten.</p>
+            </div>}
             {/* Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -274,10 +300,10 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
               </label>
               <p className="text-xs text-gray-500">El control comienza al activarlo. Las ventas anteriores no descuentan el conteo inicial.</p>
               {formData.stockEnabled && <>
-                {!consumable?.stockEnabled ? <label className="block text-sm text-gray-700">Conteo inicial de unidades
+                {!sourceStockEnabled ? <label className="block text-sm text-gray-700">Conteo inicial de unidades
                   <input type="number" name="initialStock" required min="0" step="1" value={formData.initialStock} onChange={handleChange}
                     className="mt-1 block w-full rounded-lg border border-gray-300 p-3" />
-                </label> : <p className="text-sm">Stock actual: <strong>{consumable.stockQuantity ?? 0}</strong> unidades. Usá «Stock» para registrar entradas o ajustes.</p>}
+                </label> : <p className="text-sm">Stock actual: <strong>{sourceStockQuantity}</strong> unidades. Usá «Stock» para registrar entradas o ajustes.</p>}
                 <label className="block text-sm text-gray-700">Stock mínimo para alertas
                   <input type="number" name="stockMinimum" required min="0" step="1" disabled={!canManageStock} value={formData.stockMinimum} onChange={handleChange}
                     className="mt-1 block w-full rounded-lg border border-gray-300 p-3" />

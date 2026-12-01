@@ -1,0 +1,55 @@
+{
+  "client": "padel-center",
+  "project": "zcixnnzxxkylotbjudhk",
+  "before": {
+    "counts": {
+      "account_entries": 140,
+      "auth_users": 63,
+      "blocks": 20,
+      "bookings": 573,
+      "cash_movements": 87,
+      "courts": 1,
+      "players": 338,
+      "recurring": 16,
+      "sales": 283,
+      "users": 54
+    },
+    "digest": null,
+    "migration": null,
+    "reports": "management_report_data(date,date)",
+    "reports_prerequisite": true,
+    "scope_column": false
+  },
+  "after": {
+    "counts": {
+      "account_entries": 140,
+      "auth_users": 63,
+      "blocks": 20,
+      "bookings": 573,
+      "cash_movements": 87,
+      "courts": 1,
+      "players": 338,
+      "recurring": 16,
+      "sales": 283,
+      "users": 54
+    },
+    "digest": "081f0c37cea8dcc53855b87677336fec",
+    "migration": "employee_court_access",
+    "reports": "management_report_data(date,date)",
+    "reports_prerequisite": true,
+    "scope_column": true
+  },
+  "checks": {
+    "anonymous_helper_callable": false,
+    "assignment_guard": true,
+    "base_reports_callable": false,
+    "mutation_guards": 9,
+    "reports_callable": true,
+    "restricted_profiles": 0,
+    "scope_editable": false,
+    "scope_readable": true,
+    "scoped_tables": 9
+  },
+  "recordsPreserved": true,
+  "at": "2026-12-01T14:45:50.449Z"
+}

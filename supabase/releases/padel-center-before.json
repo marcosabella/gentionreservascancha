@@ -7,8 +7,8 @@
   "cash": "cash_sessions",
   "counts": {
     "accounts": 140,
-    "bookings": 571,
-    "players": 325,
+    "bookings": 573,
+    "players": 338,
     "profiles": 54,
     "sales": 283
   },
@@ -232,7 +232,19 @@
     {
       "name": "product_stock",
       "version": "20261029120000"
+    },
+    {
+      "name": "player_booking_statistics",
+      "version": "20261117120000"
+    },
+    {
+      "name": "management_reports",
+      "version": "20261117130000"
+    },
+    {
+      "name": "tournament_registrations",
+      "version": "20261125120000"
     }
   ],
-  "at": "2026-11-17T14:35:36.616Z"
+  "at": "2026-12-01T14:44:42.477Z"
 }

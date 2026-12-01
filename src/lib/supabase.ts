@@ -476,6 +476,7 @@ export type Database = {
         Row: {
           id: string
           username: string
+          court_ids: string[] | null
           player_id: string | null
           role: string
           is_active: boolean
@@ -489,6 +490,7 @@ export type Database = {
         Insert: {
           id?: string
           username: string
+          court_ids?: string[] | null
           player_id?: string | null
           role?: string
           is_active?: boolean
@@ -502,6 +504,7 @@ export type Database = {
         Update: {
           id?: string
           username?: string
+          court_ids?: string[] | null
           player_id?: string | null
           role?: string
           is_active?: boolean

@@ -1,0 +1,73 @@
+{
+  "client": "padel-center",
+  "project": "zcixnnzxxkylotbjudhk",
+  "before": {
+    "counts": {
+      "accounts": 140,
+      "bookings": 573,
+      "cash_movements": 87,
+      "courts": 1,
+      "movements": 0,
+      "products": 65,
+      "sales": 283,
+      "stock_quantity": 0,
+      "users": 54
+    },
+    "court_scope_prerequisite": true,
+    "courts": [
+      {
+        "id": "203ac443-0d1a-491c-98dd-ad69ede1577f",
+        "name": "Cancha Central"
+      }
+    ],
+    "digest": "37b3dc5e8b5efaae1a1d5dd57b7dbe15",
+    "locations_table": "stock_locations",
+    "migration": "stock_by_location"
+  },
+  "after": {
+    "counts": {
+      "accounts": 140,
+      "bookings": 573,
+      "cash_movements": 87,
+      "courts": 1,
+      "movements": 0,
+      "products": 65,
+      "sales": 283,
+      "stock_quantity": 0,
+      "users": 54
+    },
+    "court_scope_prerequisite": true,
+    "courts": [
+      {
+        "id": "203ac443-0d1a-491c-98dd-ad69ede1577f",
+        "name": "Cancha Central"
+      }
+    ],
+    "digest": "37b3dc5e8b5efaae1a1d5dd57b7dbe15",
+    "locations_table": "stock_locations",
+    "migration": "stock_by_location"
+  },
+  "checks": {
+    "anonymous_moves": false,
+    "court_locations": [
+      {
+        "court": "Cancha Central",
+        "location": "Principal"
+      }
+    ],
+    "defaults": 1,
+    "direct_apply": false,
+    "direct_stock_update": false,
+    "inventory": [
+      {
+        "location": "Principal",
+        "units": 0
+      }
+    ],
+    "legacy_balance_mismatches": 0,
+    "protected_tables": 2,
+    "scoped_moves": true
+  },
+  "netlifyPublished": false,
+  "at": "2026-12-01T21:24:20.955Z"
+}

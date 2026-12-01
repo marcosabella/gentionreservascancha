@@ -2,12 +2,15 @@ import React, { useContext, useEffect, useState } from 'react';
 import { AccessContext, ActionButton } from '../config/AccessContext';
 import { hasPermission } from '../config/permissions';
 import { stockService } from '../services/stockService';
+import { useInventory } from '../config/InventoryContext';
 import type { ConsumableItem, StockMovement } from '../types';
 
 const labels: Record<string, string> = { initial: 'Conteo inicial', disabled: 'Control desactivado', entry: 'Ingreso', loss: 'Pérdida', count: 'Conteo físico', consumption: 'Salida', return: 'Devolución' };
 const message = (error: unknown) => String((error as { message?: string })?.message || 'No se pudo completar la operación');
 
 export default function StockModal({ product, onClose, onChanged }: { product: ConsumableItem; onClose: () => void; onChanged: () => Promise<void> }) {
+  const inventory = useInventory();
+  const locationName = inventory.locations.find(location=>location.id===product.stockLocationId)?.name;
   const user = useContext(AccessContext);
   const canConfigure = hasPermission(user, 'products.stock') && hasPermission(user, 'products.edit');
   const [enabled, setEnabled] = useState(product.stockEnabled ?? false);
@@ -27,10 +30,10 @@ export default function StockModal({ product, onClose, onChanged }: { product: C
   }, [product.id, product.stockEnabled, product.stockMinimum]);
   useEffect(() => {
     let active = true;
-    stockService.movements(product.id).then(rows => { if (active) setMovements(rows); })
+    stockService.movements(product.id,product.stockLocationId).then(rows => { if (active) setMovements(rows); })
       .catch(err => { if (active) setError(message(err)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [product.id]);
+  }, [product.id,product.stockLocationId]);
   const saveConfiguration = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving || !canConfigure) return;
@@ -44,7 +47,7 @@ export default function StockModal({ product, onClose, onChanged }: { product: C
       setSaving(true); setError('');
       await stockService.configure(product, enabled, stockMinimum, count);
       await onChanged();
-      setMovements(await stockService.movements(product.id));
+      setMovements(await stockService.movements(product.id,product.stockLocationId));
     } catch (err) { setError(message(err)); }
     finally { setSaving(false); }
   };
@@ -55,9 +58,9 @@ export default function StockModal({ product, onClose, onChanged }: { product: C
     if (!Number.isSafeInteger(quantity) || quantity < 0 || (kind !== 'count' && quantity === 0)) { setError('Ingresá una cantidad válida de unidades'); return; }
     try {
       setSaving(true); setError('');
-      await stockService.move(product.id, kind, quantity, reason);
+      await stockService.move(product.id, kind, quantity, reason,product.stockLocationId);
       setAmount(''); setReason('');
-      setMovements(await stockService.movements(product.id));
+      setMovements(await stockService.movements(product.id,product.stockLocationId));
       await onChanged();
     } catch (err) { setError(message(err)); }
     finally { setSaving(false); }
@@ -65,6 +68,16 @@ export default function StockModal({ product, onClose, onChanged }: { product: C
   return <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-label={`Stock de ${product.name}`}>
     <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
       <div className="flex justify-between gap-4"><h2 className="text-xl font-bold">Stock · {product.name}</h2><button disabled={saving} onClick={onClose} className="border rounded-lg px-3 py-1">Cerrar</button></div>
+      {inventory.available && (user?.role==='admin' || inventory.locations.length>1) ? <label className="block text-sm font-semibold text-gray-800">Sede de destino del stock
+        <select aria-label="Sede de destino del stock" value={product.stockLocationId || inventory.activeLocationId} disabled={saving} onChange={event=>{
+          const hasDraft = amount.trim() || reason.trim() || initialStock.trim() || enabled!==Boolean(product.stockEnabled) || Number(minimum)!==(product.stockMinimum??0);
+          if (hasDraft && !confirm('Cambiar de sede descartará los datos de stock que todavía no guardaste. ¿Continuar?')) return;
+          inventory.setActiveLocationId(event.target.value);
+        }} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+          {inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+        </select>
+        <span className="mt-1 block text-xs font-normal text-gray-500">Los ingresos, ajustes y el historial corresponden únicamente a la sede seleccionada.</span>
+      </label> : locationName && <p className="font-medium text-gray-700">Sede: {locationName}</p>}
       <p>{product.stockEnabled ? `Existencias: ${product.stockQuantity ?? 0} unidades · Mínimo: ${product.stockMinimum ?? 0}` : 'Control de stock: NO. Podés seguir vendiendo sin cargar existencias.'}</p>
       {canConfigure && <form onSubmit={saveConfiguration} className="rounded-lg border border-gray-200 p-4 space-y-3">
         <h3 className="font-semibold">Control de stock</h3>

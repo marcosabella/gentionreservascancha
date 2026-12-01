@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authorizeFunction } from '../_shared/authorize.ts';
 import { normalizePermissions, type UserRole } from '../_shared/permissions.ts';
+import { validateEmployeeCourts } from '../_shared/courtAccess.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,6 +15,7 @@ interface CreateUserRequest {
   playerId?: string;
   role: UserRole;
   permissions?: unknown;
+  courtIds?: unknown;
 }
 
 const normalizeUsername = (value: string) => value.trim().toLowerCase();
@@ -49,7 +51,14 @@ Deno.serve(async (req: Request) => {
   try {
     const denied = await authorizeFunction(req);
     if (denied) return denied;
-    const { username, password, playerId, role, permissions }: CreateUserRequest = await req.json();
+    if (req.method === 'GET') {
+      const client = await getSupabaseAdminClient();
+      const { error } = await client.from('user_profiles').select('court_ids').limit(0);
+      return new Response(JSON.stringify({ courtAssignmentSupported: !error }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    const { username, password, playerId, role, permissions, courtIds }: CreateUserRequest = await req.json();
     if (!['admin', 'player', 'employee'].includes(role) || (role === 'player' && !playerId)) {
       return new Response(JSON.stringify({ error: 'Rol o jugador no valido' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -69,6 +78,12 @@ Deno.serve(async (req: Request) => {
 
     // Get the admin client
     const supabaseAdmin = await getSupabaseAdminClient();
+    let employeeCourts: string[] | null = null;
+    try {
+      if (role === 'employee') employeeCourts = await validateEmployeeCourts(supabaseAdmin, courtIds);
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'No se pudo validar la asignación de canchas' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     // Check if username already exists using raw SQL to bypass RLS
     let existingUser = null;
@@ -171,6 +186,7 @@ Deno.serve(async (req: Request) => {
       player_id: playerId || null,
       role: role,
       permissions: employeePermissions,
+      court_ids: employeeCourts,
       is_active: true,
       password_hash: await hashPassword(password),
       password_updated_at: new Date().toISOString(),

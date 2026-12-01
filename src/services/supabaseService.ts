@@ -55,6 +55,7 @@ export const courtsService = {
         .from('courts')
         .insert({
           name: court.name,
+          ...(court.stockLocationId ? {stock_location_id:court.stockLocationId} : {}),
           description: court.description,
           price_per_turn: court.pricePerTurn,
           features: court.features,
@@ -72,6 +73,7 @@ export const courtsService = {
       console.log('✅ Court created in Supabase:', data);
       return {
         id: data.id,
+        stockLocationId: data.stock_location_id,
         name: data.name,
         description: data.description,
         pricePerTurn: data.price_per_turn,
@@ -98,6 +100,7 @@ export const courtsService = {
         .from('courts')
         .update({
           name: court.name,
+          ...(court.stockLocationId ? {stock_location_id:court.stockLocationId} : {}),
           description: court.description,
           price_per_turn: court.pricePerTurn,
           features: court.features,
@@ -116,6 +119,7 @@ export const courtsService = {
       console.log('✅ Court updated in Supabase:', data);
       return {
         id: data.id,
+        stockLocationId: data.stock_location_id,
         name: data.name,
         description: data.description,
         pricePerTurn: data.price_per_turn,
@@ -351,6 +355,9 @@ export const consumablesService = {
   },
 
   async update(id: string, consumable: Partial<ConsumableItem>) {
+    const scoped = await supabase.rpc('inventory_edit_catalog',{target:id,payload:consumable});
+    if (!scoped.error) return { ...consumable, id, name: scoped.data.name, description: scoped.data.description, price: scoped.data.price, category: scoped.data.category, available: scoped.data.available, icon: scoped.data.icon } as ConsumableItem;
+    if (scoped.error.code !== 'PGRST202') throw scoped.error;
     const { data, error } = await supabase
       .from('consumables')
       .update({
@@ -378,6 +385,9 @@ export const consumablesService = {
   },
 
   async delete(id: string) {
+    const scoped = await supabase.rpc('inventory_delete_product',{target:id});
+    if (!scoped.error) return;
+    if (scoped.error.code !== 'PGRST202') throw scoped.error;
     const { error } = await supabase
       .from('consumables')
       .delete()

@@ -1,4 +1,5 @@
 import { employeeModules, normalizePermissions } from '../config/permissions';
+import { locationManagementEnabled } from '../config/complex';
 
 interface Props {
   value: string[];
@@ -25,7 +26,7 @@ export default function EmployeePermissions({ value, onChange }: Props) {
       <div className="grid gap-3 sm:grid-cols-2">
         {employeeModules.map(module => (
           <div key={module.id} className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="mb-2 text-sm font-semibold text-gray-900">{module.label}</p>
+            <p className="mb-2 text-sm font-semibold text-gray-900">{module.id === 'courts' && !locationManagementEnabled ? 'Canchas y horarios' : module.label}</p>
             <div className="space-y-2">
               {module.actions.map(([action, label]) => (
                 <label key={action} className="flex cursor-pointer items-start gap-2 text-sm text-gray-700">

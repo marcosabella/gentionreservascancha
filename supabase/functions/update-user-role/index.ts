@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { authorizeFunction } from '../_shared/authorize.ts';
 import { normalizePermissions, type UserRole } from '../_shared/permissions.ts';
+import { validateEmployeeCourts } from '../_shared/courtAccess.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,6 +13,7 @@ interface UpdateUserRoleRequest {
   userId: string;
   role: UserRole;
   permissions?: unknown;
+  courtIds?: unknown;
   playerId?: string | null;
 }
 
@@ -33,7 +35,7 @@ Deno.serve(async (req: Request) => {
       throw new Error('Missing Supabase environment variables');
     }
 
-    const { userId, role, playerId, permissions }: UpdateUserRoleRequest = await req.json();
+    const { userId, role, playerId, permissions, courtIds }: UpdateUserRoleRequest = await req.json();
     if (!['admin', 'player', 'employee'].includes(role)) {
       return new Response(JSON.stringify({ error: 'Rol no valido' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -63,7 +65,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: existingUser, error: existingUserError } = await supabaseAdmin
       .from('user_profiles')
-      .select('id, username, role, is_active')
+      .select('id, username, role, is_active, court_ids')
       .eq('id', userId)
       .maybeSingle();
 
@@ -103,12 +105,19 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    let employeeCourts: string[] | null = null;
+    try {
+      if (role === 'employee') employeeCourts = await validateEmployeeCourts(supabaseAdmin, courtIds === undefined ? existingUser.court_ids : courtIds);
+    } catch (error) {
+      return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'No se pudo validar la asignación de canchas' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     const { error: updateError } = await supabaseAdmin
       .from('user_profiles')
       .update({
         role,
         player_id: role === 'player' ? playerId : null,
         permissions: role === 'employee' ? normalizePermissions(permissions) : [],
+        court_ids: employeeCourts,
       })
       .eq('id', userId);
 

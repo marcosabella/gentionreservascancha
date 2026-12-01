@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppUser, AuthUser, UserRole } from '../types';
 import { normalizePermissions } from '../config/permissions';
+import { locationManagementEnabled } from '../config/complex';
 import { supabase } from '../lib/supabase';
 import { authUserFromProfile, InvalidProfileSession } from '../utils/sessionProfile';
 import { bookingPushService } from '../services/bookingPushService';
@@ -61,11 +62,19 @@ export const useAuth = () => {
     }
 
     try {
-      const { data: profileById, error: profileByIdError } = await supabase
+      let { data: profileById, error: profileByIdError } = await supabase
         .from('user_profiles')
-        .select('id, username, role, player_id, is_active, permissions')
+        .select(locationManagementEnabled ? 'id, username, role, player_id, is_active, permissions, court_ids' : 'id, username, role, player_id, is_active, permissions')
         .eq('id', session.user.id)
         .maybeSingle();
+
+      // Existing installations remain usable until this migration is released.
+      if (profileByIdError?.code === '42703') {
+        const legacy = await supabase.from('user_profiles')
+          .select('id, username, role, player_id, is_active, permissions').eq('id', session.user.id).maybeSingle();
+        profileById = legacy.data;
+        profileByIdError = legacy.error;
+      }
 
       if (profileByIdError) {
         throw profileByIdError;
@@ -231,17 +240,29 @@ export const useAuth = () => {
     }
   };
 
+  const requireCourtAssignmentSupport = async () => {
+    try {
+      const capability = await invokeEdgeFunction('create-user', undefined, 'GET');
+      if (capability.courtAssignmentSupported !== true) throw new Error('unavailable');
+    } catch {
+      throw new Error('La asignación de canchas todavía no está habilitada en esta base. Falta aplicar la actualización del servidor.');
+    }
+  };
+
   const createUserAccount = async (
     username: string,
     password: string,
     role: UserRole,
     playerId?: string,
-    permissions: string[] = []
+    permissions: string[] = [],
+    courtIds: string[] | null = null
   ) => {
     try {
       if (role === 'player' && !playerId) {
         return { success: false, error: 'Debe seleccionar un jugador para el rol de jugador' };
       }
+
+      if (locationManagementEnabled && role === 'employee' && courtIds !== null) await requireCourtAssignmentSupport();
 
       await invokeEdgeFunction('create-user', {
         username,
@@ -249,6 +270,7 @@ export const useAuth = () => {
         playerId: playerId || null,
         role,
         permissions: role === 'employee' ? normalizePermissions(permissions) : [],
+        ...(locationManagementEnabled ? { courtIds: role === 'employee' ? courtIds : null } : {}),
       });
 
       return { success: true };
@@ -262,18 +284,22 @@ export const useAuth = () => {
     userId: string,
     role: UserRole,
     playerId?: string,
-    permissions: string[] = []
+    permissions: string[] = [],
+    courtIds: string[] | null = null
   ) => {
     try {
       if (role === 'player' && !playerId) {
         return { success: false, error: 'Debe seleccionar un jugador para el rol de jugador' };
       }
 
+      if (locationManagementEnabled && role === 'employee' && courtIds !== null) await requireCourtAssignmentSupport();
+
       await invokeEdgeFunction('update-user-role', {
         userId,
         role,
         playerId: role === 'player' ? playerId : null,
         permissions: role === 'employee' ? normalizePermissions(permissions) : [],
+        ...(locationManagementEnabled ? { courtIds: role === 'employee' ? courtIds : null } : {}),
       });
 
       if (user?.id === userId) {
@@ -282,6 +308,7 @@ export const useAuth = () => {
           role,
           playerId: role === 'player' ? playerId : undefined,
           permissions: role === 'employee' ? normalizePermissions(permissions) : [],
+          courtIds: locationManagementEnabled && role === 'employee' ? courtIds : null,
         } : prev);
       }
 

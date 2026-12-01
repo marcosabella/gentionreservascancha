@@ -1,0 +1,158 @@
+{
+  "project": "qsvdpdifygmzdawxfyqv",
+  "site": "r24padel",
+  "availability_index": true,
+  "baseline_columns": 6,
+  "baseline_policies": 4,
+  "cash": "cash_sessions",
+  "counts": {
+    "accounts": 0,
+    "bookings": 0,
+    "players": 0,
+    "profiles": 1,
+    "sales": 0
+  },
+  "history": "supabase_migrations.schema_migrations",
+  "invalid_credits": 0,
+  "login_trigger": true,
+  "unmatched_profiles": 0,
+  "migrations": [
+    {
+      "name": "add_password_hash_to_user_profiles",
+      "version": "20260430120000"
+    },
+    {
+      "name": "add_player_gender_category",
+      "version": "20260512120000"
+    },
+    {
+      "name": "add_tournaments",
+      "version": "20260512123000"
+    },
+    {
+      "name": "add_court_unavailabilities",
+      "version": "20260518120000"
+    },
+    {
+      "name": "add_last_login_to_user_profiles",
+      "version": "20260518143000"
+    },
+    {
+      "name": "sync_last_login_from_auth",
+      "version": "20260518150000"
+    },
+    {
+      "name": "add_booking_player_payment_splits",
+      "version": "20260521120000"
+    },
+    {
+      "name": "allow_multiple_active_tournaments",
+      "version": "20260723120000"
+    },
+    {
+      "name": "employee_permissions",
+      "version": "20261019120000"
+    },
+    {
+      "name": "cash_management",
+      "version": "20261019160000"
+    },
+    {
+      "name": "cash_management_controls",
+      "version": "20261019170000"
+    },
+    {
+      "name": "cash_sales_atomic",
+      "version": "20261019180000"
+    },
+    {
+      "name": "player_current_account",
+      "version": "20261019190000"
+    },
+    {
+      "name": "secure_user_profiles",
+      "version": "20261019200000"
+    },
+    {
+      "name": "cash_movement_details",
+      "version": "20261022120000"
+    },
+    {
+      "name": "cash_movement_source_name",
+      "version": "20261023120000"
+    },
+    {
+      "name": "booking_notifications",
+      "version": "20261023130000"
+    },
+    {
+      "name": "booking_web_push",
+      "version": "20261023150000"
+    },
+    {
+      "name": "cash_zero_player_payments",
+      "version": "20261023160000"
+    },
+    {
+      "name": "player_booking_reminders",
+      "version": "20261023170000"
+    },
+    {
+      "name": "player_announcements",
+      "version": "20261023180000"
+    },
+    {
+      "name": "player_announcement_selection",
+      "version": "20261023190000"
+    },
+    {
+      "name": "player_announcement_history",
+      "version": "20261023200000"
+    },
+    {
+      "name": "overnight_booking_slots",
+      "version": "20261026090000"
+    },
+    {
+      "name": "shared_direct_sales",
+      "version": "20261026120000"
+    },
+    {
+      "name": "booking_complimentary",
+      "version": "20261026150000"
+    },
+    {
+      "name": "direct_sale_complimentary",
+      "version": "20261026170000"
+    },
+    {
+      "name": "complimentary_reason_optional",
+      "version": "20261026180000"
+    },
+    {
+      "name": "product_stock",
+      "version": "20261029120000"
+    },
+    {
+      "name": "player_booking_statistics",
+      "version": "20261117120000"
+    },
+    {
+      "name": "management_reports",
+      "version": "20261117130000"
+    },
+    {
+      "name": "tournament_registrations",
+      "version": "20261125120000"
+    },
+    {
+      "name": "employee_court_access",
+      "version": "20261201150000"
+    },
+    {
+      "name": "stock_by_location",
+      "version": "20261201170000"
+    }
+  ],
+  "at": "2026-12-01T14:44:52.229Z"
+}

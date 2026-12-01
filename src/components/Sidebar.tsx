@@ -5,7 +5,7 @@ import {
   Trophy, List, CalendarOff, Banknote, BellRing, BarChart3,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { complexName, complexLogo } from '../config/complex';
+import { complexName, complexLogo, locationManagementEnabled } from '../config/complex';
 import { hasPermission, tabPermissions } from '../config/permissions';
 import type { UserRole } from '../types';
 import ThemeSwitch from './ThemeSwitch';
@@ -56,7 +56,7 @@ const adminNavigation: (NavigationLink | NavigationGroup)[] = [
   {
     id: 'configuracion-menu', label: 'Configuración', icon: Settings,
     children: [
-      { id: 'canchas', label: 'Canchas', icon: MapPin },
+      { id: 'canchas', label: locationManagementEnabled ? 'Sedes y Canchas' : 'Canchas', icon: MapPin },
       { id: 'consumibles', label: 'Productos y precios', icon: ShoppingCart },
       { id: 'usuarios', label: 'Usuarios y permisos', icon: Shield },
       { id: 'notificaciones', label: 'Notificaciones', icon: BellRing },

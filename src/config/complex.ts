@@ -2,6 +2,10 @@
 // their current name when no override is configured.
 const configuredName = import.meta.env.VITE_COMPLEX_NAME?.trim() || 'PADEL CENTER';
 export const complexName = ['PURA VIDA', 'R24PADEL'].includes(configuredName.toUpperCase()) ? 'R24 PADEL' : configuredName;
+const configuredLocations = import.meta.env?.VITE_ENABLE_LOCATIONS?.trim().toLowerCase();
+export const locationManagementEnabled = configuredLocations === undefined
+  ? complexName.toUpperCase() === 'R24 PADEL'
+  : configuredLocations === 'true';
 
 const logos: Record<string, string> = {
   'PADEL CENTER': 'logo-padel-center-transparente.png',

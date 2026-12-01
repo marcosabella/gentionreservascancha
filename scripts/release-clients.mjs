@@ -3,11 +3,12 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReleaseManifest, MANIFEST_NAME, validateManifest, verifyReleaseDirectory } from './local-app/release-manifest.mjs';
+import { prepareStockLocationMigration } from './local-app/stock-location-migration.mjs';
 
 const clients = {
-  'padel-center': { project: 'zcixnnzxxkylotbjudhk', site: 'padelcenter', brand: 'PADEL CENTER' },
-  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL' },
-  'r24-padel': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL' },
+  'padel-center': { project: 'zcixnnzxxkylotbjudhk', site: 'padelcenter', brand: 'PADEL CENTER', locations: false },
+  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL', locations: true },
+  'r24-padel': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL', locations: true },
 };
 const [command, name] = process.argv.slice(2);
 const client = clients[name];
@@ -54,7 +55,8 @@ if (command==='migrate') {
   let sql=`BEGIN;\nSET LOCAL lock_timeout='15s';\nSELECT pg_advisory_xact_lock(19160000);\nCREATE SCHEMA IF NOT EXISTS supabase_migrations;\nCREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations(version text PRIMARY KEY,statements text[],name text);\n`;
   for(const file of pending) {
     const source=readFileSync(join('supabase/migrations',file),'utf8');
-    sql+='\n'+source.replace(/^\s*(BEGIN|COMMIT);[ \t]*\r?$/gm,'')+'\n';
+    const executable=file==='20261201170000_stock_by_location.sql' ? prepareStockLocationMigration(source) : source;
+    sql+='\n'+executable.replace(/^\s*(BEGIN|COMMIT);[ \t]*\r?$/gm,'')+'\n';
   }
   const applied=[];
   for(const file of files) {
@@ -77,7 +79,7 @@ function publicEnvironment() {
   const result=JSON.parse(runCli(['projects','api-keys','--project-ref',client.project,'--output','json']));
   const keys=Array.isArray(result)?result:result.api_keys;
   const anon=keys.find(key=>key.name==='anon')?.api_key;if(!anon)throw Error('Public API key unavailable');
-  return {VITE_SUPABASE_URL:`https://${client.project}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,VITE_COMPLEX_NAME:client.brand,VITE_TEST_ENVIRONMENT:'false',VITE_SUPABASE_FUNCTIONS_URL:''};
+  return {VITE_SUPABASE_URL:`https://${client.project}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,VITE_COMPLEX_NAME:client.brand,VITE_ENABLE_LOCATIONS:String(client.locations),VITE_TEST_ENVIRONMENT:'false',VITE_SUPABASE_FUNCTIONS_URL:''};
 }
 const outputDir=resolve(`dist/${name}`);
 function collect(directory){return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?collect(join(directory,entry.name)):[join(directory,entry.name)]);}

@@ -12,6 +12,7 @@ type UserProfileRow = {
   username: string;
   role: string;
   permissions: string[];
+  court_ids: string[] | null;
   player_id: string | null;
   is_active: boolean;
   created_at: string;
@@ -65,7 +66,7 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabaseAdmin
       .from('user_profiles')
-      .select('id, username, role, player_id, is_active, created_at, last_login, permissions')
+      .select('id, username, role, player_id, is_active, created_at, last_login, permissions, court_ids')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -93,6 +94,7 @@ Deno.serve(async (req: Request) => {
         password: '',
         role: profile.role,
         permissions: profile.role === 'employee' ? profile.permissions : [],
+        courtIds: profile.role === 'employee' ? profile.court_ids : null,
         playerId: profile.player_id,
         isActive: profile.is_active,
         createdAt: profile.created_at,

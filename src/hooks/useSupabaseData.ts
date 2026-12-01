@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { canReadEmployeeTable } from '../config/permissions';
-import type { AuthUser } from '../types';
+import { locationManagementEnabled } from '../config/complex';
+import { canAccessCourt } from '../../supabase/functions/_shared/courtAccess';
+import type { AuthUser, StockLocation, LocationStock } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { loadTournamentRows, tournamentFromRow } from '../services/tournamentData';
 import {
@@ -21,7 +23,7 @@ const defaultScheduleSettings = { startTime: '08:00', endTime: '22:00' };
 
 export const useSupabaseData = (user: AuthUser | null = null) => {
   const enabled = !!user;
-  const permissionKey = JSON.stringify(user?.permissions ?? []);
+  const permissionKey = JSON.stringify([user?.permissions ?? [], user?.courtIds ?? null]);
   const [courts, setCourts] = useState<Court[]>([]);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [categories, setCategories] = useState<ConsumableCategory[]>([]);
@@ -36,9 +38,15 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
   const [scheduleSettings, setScheduleSettings] = useState(defaultScheduleSettings);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stockLocations, setStockLocations] = useState<StockLocation[]>([]);
+  const [locationStocks, setLocationStocks] = useState<LocationStock[]>([]);
+  const [locationStockAvailable, setLocationStockAvailable] = useState(false);
 
   const resetData = useCallback(() => {
     setCourts([]);
+    setStockLocations([]);
+    setLocationStocks([]);
+    setLocationStockAvailable(false);
     setPlayers([]);
     setCategories([]);
     setConsumables([]);
@@ -52,18 +60,36 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
     setScheduleSettings(defaultScheduleSettings);
   }, []);
 
+  const loadLocationStock = useCallback(async () => {
+    if (!locationManagementEnabled) {
+      setLocationStockAvailable(false); setStockLocations([]); setLocationStocks([]); return false;
+    }
+    const locations = await supabase.from('stock_locations').select('id,name,is_default').order('name');
+    if (locations.error && ['42P01','PGRST205'].includes(locations.error.code)) {
+      setLocationStockAvailable(false); setStockLocations([]); setLocationStocks([]); return false;
+    }
+    if (locations.error) throw locations.error;
+    const balances = await supabase.from('product_location_stock').select('*');
+    if (balances.error) throw balances.error;
+    setLocationStockAvailable(true);
+    setStockLocations(locations.data || []);
+    setLocationStocks(balances.data || []);
+    return true;
+  }, []);
+
   // Refresh inventory without unmounting an open stock or sales form.
   const refreshStock = useCallback(async () => {
     if (!enabled || !isSupabaseConfigured || !canReadEmployeeTable(user, 'consumables')) return;
-    const { data, error: stockError } = await supabase.from('consumables').select('*').order('name');
+    const locationsAvailable = await loadLocationStock();
+    const { data, error: stockError } = locationsAvailable ? await supabase.rpc('inventory_catalog') : await supabase.from('consumables').select('*').order('name');
     if (stockError) throw stockError;
     setConsumables((data || []).map((product: any) => ({ id: product.id, name: product.name,
       description: product.description, price: product.price, category: product.category,
       available: product.available, icon: product.icon, stockEnabled: product.stock_enabled ?? false,
       stockQuantity: product.stock_quantity ?? 0, stockMinimum: product.stock_minimum ?? 0 })));
-  }, [enabled, user?.id, user?.role, permissionKey]);
+  }, [enabled, user?.id, user?.role, permissionKey, loadLocationStock]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (quiet = false) => {
     if (!enabled || !isSupabaseConfigured || !supabase) {
       setLoading(false);
       return;
@@ -75,10 +101,11 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
       return;
     }
 
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setError(null);
 
     try {
+      const locationsAvailable = await loadLocationStock();
       const { data: courtsData, error: courtsError } = canReadEmployeeTable(user, 'courts') ? await supabase
         .from('courts')
         .select('*')
@@ -88,6 +115,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
 
       setCourts((courtsData || []).map(court => ({
         id: court.id,
+        stockLocationId: court.stock_location_id,
         name: court.name,
         description: court.description,
         pricePerTurn: court.price_per_turn,
@@ -132,10 +160,9 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
         createdAt: category.created_at
       })));
 
-      const { data: consumablesData, error: consumablesError } = canReadEmployeeTable(user, 'consumables') ? await supabase
-        .from('consumables')
-        .select('*')
-        .order('name') : { data: [], error: null };
+      const { data: consumablesData, error: consumablesError } = canReadEmployeeTable(user, 'consumables')
+        ? locationsAvailable ? await supabase.rpc('inventory_catalog') : await supabase.from('consumables').select('*').order('name')
+        : { data: [], error: null };
 
       if (consumablesError) throw consumablesError;
 
@@ -165,6 +192,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
 
       setBookings((bookingsData || []).map(booking => ({
         id: booking.id,
+        stockLocationId: booking.stock_location_id,
         courtId: booking.court_id,
         courtName: booking.court_name,
         date: booking.date,
@@ -258,6 +286,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
 
       setSales((salesData || []).map(sale => ({
         id: sale.id,
+        stockLocationId: sale.stock_location_id,
         type: sale.type as any,
         date: sale.date,
         time: sale.time,
@@ -323,9 +352,9 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
       console.error('Error loading data from Supabase:', err);
       setError(err && typeof err === 'object' && 'message' in err ? String(err.message) : 'Error cargando datos de Supabase');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
-  }, [enabled, user?.id, user?.role, permissionKey]);
+  }, [enabled, user?.id, user?.role, permissionKey, loadLocationStock]);
 
   useEffect(() => {
     if (enabled && isSupabaseConfigured) {
@@ -346,14 +375,24 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
     return () => { window.removeEventListener('focus', update); window.clearInterval(timer); };
   }, [enabled, refreshStock]);
 
+  const scopedData = useMemo(() => ({
+    courts: courts.filter(court => canAccessCourt(user, court.id)),
+    bookings: bookings.filter(booking => canAccessCourt(user, booking.courtId)),
+    recurringBookings: recurringBookings.filter(booking => canAccessCourt(user, booking.courtId)),
+    courtUnavailabilities: courtUnavailabilities.filter(block => canAccessCourt(user, block.courtId)),
+  }), [courts, bookings, recurringBookings, courtUnavailabilities, user?.id, user?.role, permissionKey]);
+
   return {
-    courts,
+    stockLocations,
+    locationStocks,
+    locationStockAvailable,
+    courts: scopedData.courts,
     players,
     categories,
     consumables,
-    bookings,
-    recurringBookings,
-    courtUnavailabilities,
+    bookings: scopedData.bookings,
+    recurringBookings: scopedData.recurringBookings,
+    courtUnavailabilities: scopedData.courtUnavailabilities,
     tournaments,
     tournamentBillingAvailable,
     sales,
@@ -362,6 +401,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
     loading,
     error,
     refetch: loadData,
+    refreshLocations: () => loadData(true),
     refreshStock,
     setCourts,
     setPlayers,

@@ -4,6 +4,7 @@ import Pagination from './Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { ShoppingCart, Edit, Trash2, Plus, Package, Utensils, Coffee, Tag, Dumbbell, Gamepad2, Shirt, Zap, Droplets, Apple, Sandwich, Pizza, Cookie, Wine, Beer, Gift, Wrench, Shield, Heart, Search, Calendar } from 'lucide-react';
 import { Booking, ConsumableItem, ConsumableCategory, Sale } from '../types';
+import { useInventory } from '../config/InventoryContext';
 import { formatCurrency } from '../utils/timeSlots';
 import { getCategoryColor } from '../data/categories';
 import CategoryManagementModal from './CategoryManagementModal';
@@ -38,6 +39,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   onCategoriesUpdate,
   onStockChanged
 }) => {
+  const inventory = useInventory();
   const [searchTerm, setSearchTerm] = useState('');
   const [showCategories, setShowCategories] = useState(false);
   const [stockProductId, setStockProductId] = useState<string | null>(null);
@@ -91,7 +93,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
     (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
 
   const completedBookings = bookings.filter(booking =>
-    booking.status === 'completed' && isDateInRange(booking.date)
+    booking.status === 'completed' && isDateInRange(booking.date) && (!inventory.available || booking.stockLocationId === inventory.activeLocationId)
   );
 
   const matchesBookingConsumption = (
@@ -111,7 +113,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   const soldQuantityByConsumable = new Map<string, number>();
 
   sales
-    .filter(sale => sale.type === 'direct' && isDateInRange(sale.date))
+    .filter(sale => sale.type === 'direct' && isDateInRange(sale.date) && (!inventory.available || sale.stockLocationId === inventory.activeLocationId))
     .forEach(sale => sale.items.forEach(item => {
       soldQuantityByConsumable.set(
         item.consumableId,
@@ -154,6 +156,11 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
         </div>
       </div>
 
+      {inventory.available && <label className="block max-w-sm text-sm font-medium text-gray-800">Stock de la sede
+        <select aria-label="Stock de la sede" value={inventory.activeLocationId} onChange={event=>inventory.setActiveLocationId(event.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+          {inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+        </select>
+      </label>}
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {categoryStats.slice(0, 3).map(category => (
@@ -357,7 +364,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
         </div>
       </div>
       {showCategories && onCategoriesUpdate && <CategoryManagementModal categories={categories} onSave={onCategoriesUpdate} onClose={() => setShowCategories(false)} />}
-      {stockProduct && <StockModal product={stockProduct} onClose={() => setStockProductId(null)} onChanged={onStockChanged} />}
+      {stockProduct && <StockModal key={`${stockProduct.id}:${stockProduct.stockLocationId}`} product={stockProduct} onClose={() => setStockProductId(null)} onChanged={onStockChanged} />}
     </div>
   );
 };

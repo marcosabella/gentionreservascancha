@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { validateStock } from '../utils/stock';
+import { useInventory, useLocationProducts } from '../config/InventoryContext';
 import { Save, X, Plus, Minus, Search } from 'lucide-react';
 import { Sale, SaleItem, SaleParticipant, SaleDistribution, ConsumableItem, PlayerProfile, ConsumableCategory } from '../types';
 import { addSaleParticipant, getSaleShares, isFinalConsumer, saleParticipantAmounts, validateSaleDistribution } from '../utils/saleDistribution';
@@ -19,13 +20,16 @@ interface SaleFormProps {
 }
 
 const SaleForm: React.FC<SaleFormProps> = ({ 
-  consumables, 
+  consumables: catalog,
   categories,
   players, 
   sale,
   onSave, 
   onCancel 
 }) => {
+  const inventory = useInventory();
+  const [stockLocationId,setStockLocationId] = useState(sale?.stockLocationId || inventory.activeLocationId);
+  const consumables = useLocationProducts(catalog,stockLocationId);
   const [formData, setFormData] = useState({
     customerType: (sale?.customerType || 'guest') as 'registered' | 'guest',
     customer: {
@@ -82,6 +86,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
     e.preventDefault();
 
     if (isSaving) return;
+    if (inventory.available && !inventory.locations.some(location=>location.id===stockLocationId)) { alert('Seleccioná la sede de la venta'); return; }
     const stockError = validateStock(consumables, formData.items, sale?.items);
     if (stockError) { alert(stockError); return; }
     
@@ -122,6 +127,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
         phone: formData.customer.phone || undefined
       },
       items: formData.items,
+      ...(inventory.available ? {stockLocationId} : {}),
       distribution: participants.length ? { participants: participants.map(person => person.complimentary ? { ...person, complimentary: { ...person.complimentary, amount: saleParticipantAmounts(person, shares[person.id] || 0).waived } } : person), items: assignments.filter(row => formData.items.some(item => item.consumableId === row.consumableId)) } : { participants: [{ id: crypto.randomUUID(), name: 'Consumidor Final', registered: false, paymentMethod: 'cash' }], items: [] },
       totalAmount: Math.round(totalAmount * 100) / 100,
       paymentMethod: 'cash',
@@ -222,6 +228,15 @@ const SaleForm: React.FC<SaleFormProps> = ({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {inventory.available && <label className="block text-sm font-medium text-gray-800">Sede de la venta
+                <select aria-label="Sede de la venta" value={stockLocationId} disabled={!!sale || isSaving} onChange={event=>{
+                  if (formData.items.length && !confirm('Cambiar la sede vaciará los productos de esta venta para consultar el stock correcto. ¿Continuar?')) return;
+                  setStockLocationId(event.target.value);setFormData(prev=>({...prev,items:[]}));setAssignments([]);
+                }} className="mt-1 block w-full rounded-lg border border-gray-300 p-3">
+                  <option value="" disabled>Seleccionar sede</option>{inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+                </select>
+                <span className="mt-1 block text-xs text-gray-500">Los productos se descuentan únicamente del stock de esta sede.</span>
+              </label>}
 
               {/* Customer Information */}
               <div className="space-y-4">

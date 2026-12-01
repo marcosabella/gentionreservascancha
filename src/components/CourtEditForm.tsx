@@ -1,18 +1,24 @@
 import { endTimeToMinutes } from '../utils/availability';
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
+import { AccessContext } from '../config/AccessContext';
 import { Save, X, Plus, Trash2 } from 'lucide-react';
 import { Court } from '../types';
 import { formatCurrency } from '../utils/timeSlots';
+import { useInventory } from '../config/InventoryContext';
 
 interface CourtEditFormProps {
   court?: Court;
+  defaultLocationId?: string;
   onSave: (court: Omit<Court, 'id'> & { id?: string }) => void;
   onCancel: () => void;
 }
 
-const CourtEditForm: React.FC<CourtEditFormProps> = ({ court, onSave, onCancel }) => {
+const CourtEditForm: React.FC<CourtEditFormProps> = ({ court, defaultLocationId, onSave, onCancel }) => {
+  const inventory = useInventory();
+  const user = useContext(AccessContext);
   const [formData, setFormData] = useState({
     name: court?.name || '',
+    stockLocationId: court?.stockLocationId || defaultLocationId || inventory.activeLocationId,
     description: court?.description || '',
     pricePerTurn: court?.pricePerTurn || 0,
     features: court?.features || [''],
@@ -25,6 +31,7 @@ const CourtEditForm: React.FC<CourtEditFormProps> = ({ court, onSave, onCancel }
     
     const courtData = {
       ...formData,
+      stockLocationId: inventory.available ? formData.stockLocationId : undefined,
       features: formData.features.filter(feature => feature.trim() !== ''),
       id: court?.id
     };
@@ -32,7 +39,7 @@ const CourtEditForm: React.FC<CourtEditFormProps> = ({ court, onSave, onCancel }
     onSave(courtData);
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
@@ -93,6 +100,12 @@ const CourtEditForm: React.FC<CourtEditFormProps> = ({ court, onSave, onCancel }
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {inventory.available && <label className="block text-sm font-medium text-gray-700">Sede
+              <select name="stockLocationId" value={formData.stockLocationId} onChange={handleChange} required disabled={user?.role!=='admin'} className="mt-1 block w-full rounded-lg border border-gray-300 p-3">
+                <option value="" disabled>Seleccionar sede</option>{inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-gray-500">La cancha pertenece a esta sede y sus consumos utilizan el stock de esa sede.</span>
+            </label>}
             {/* Court Name */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">

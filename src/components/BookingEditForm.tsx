@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { validateStock } from '../utils/stock';
+import { useLocationProducts } from '../config/InventoryContext';
 import { Save, X, Plus, Minus, ShoppingCart, Users, Calendar, Clock, Search } from 'lucide-react';
 import { Booking, Consumption, ConsumableItem, ConsumableCategory, Court, Player, PlayerProfile, PaymentSplit } from '../types';
 import { formatCurrency, formatDate } from '../utils/timeSlots';
@@ -25,7 +26,7 @@ interface BookingEditFormProps {
 const BookingEditForm: React.FC<BookingEditFormProps> = ({
   booking,
   courts,
-  consumables,
+  consumables: catalog,
   categories,
   players,
   onSave,
@@ -43,6 +44,7 @@ const BookingEditForm: React.FC<BookingEditFormProps> = ({
 
   // Calcular el costo de la cancha basado en duración y precio por hora
   const court = courts.find(c => c.id === booking.courtId);
+  const consumables = useLocationProducts(catalog,booking.stockLocationId || court?.stockLocationId);
   const courtCost = court ? court.pricePerTurn : 0;
   
   const consumptionsCost = formData.consumptions.reduce((total, consumption) => 

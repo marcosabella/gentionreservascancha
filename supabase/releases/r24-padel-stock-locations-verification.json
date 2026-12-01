@@ -1,0 +1,101 @@
+{
+  "client": "r24-padel",
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "counts": {
+      "accounts": 0,
+      "bookings": 0,
+      "cash_movements": 0,
+      "courts": 3,
+      "movements": 0,
+      "products": 0,
+      "sales": 0,
+      "stock_quantity": 0,
+      "users": 1
+    },
+    "court_scope_prerequisite": true,
+    "courts": [
+      {
+        "id": "df80dcc5-5087-4c47-a810-32c34cb72c69",
+        "name": "Cancha CAAM"
+      },
+      {
+        "id": "fad2a01e-4076-494b-9896-697c87ec15a6",
+        "name": "Cancha Roja - R24"
+      },
+      {
+        "id": "e4e00ed3-3ce7-41c4-8618-3e0d4dc4d031",
+        "name": "Cancha Verde - R24"
+      }
+    ],
+    "digest": "37b3dc5e8b5efaae1a1d5dd57b7dbe15",
+    "locations_table": "stock_locations",
+    "migration": "stock_by_location"
+  },
+  "after": {
+    "counts": {
+      "accounts": 0,
+      "bookings": 0,
+      "cash_movements": 0,
+      "courts": 3,
+      "movements": 0,
+      "products": 0,
+      "sales": 0,
+      "stock_quantity": 0,
+      "users": 1
+    },
+    "court_scope_prerequisite": true,
+    "courts": [
+      {
+        "id": "df80dcc5-5087-4c47-a810-32c34cb72c69",
+        "name": "Cancha CAAM"
+      },
+      {
+        "id": "fad2a01e-4076-494b-9896-697c87ec15a6",
+        "name": "Cancha Roja - R24"
+      },
+      {
+        "id": "e4e00ed3-3ce7-41c4-8618-3e0d4dc4d031",
+        "name": "Cancha Verde - R24"
+      }
+    ],
+    "digest": "37b3dc5e8b5efaae1a1d5dd57b7dbe15",
+    "locations_table": "stock_locations",
+    "migration": "stock_by_location"
+  },
+  "checks": {
+    "anonymous_moves": false,
+    "court_locations": [
+      {
+        "court": "Cancha CAAM",
+        "location": "CAAM"
+      },
+      {
+        "court": "Cancha Roja - R24",
+        "location": "R24"
+      },
+      {
+        "court": "Cancha Verde - R24",
+        "location": "R24"
+      }
+    ],
+    "defaults": 1,
+    "direct_apply": false,
+    "direct_stock_update": false,
+    "inventory": [
+      {
+        "location": "R24",
+        "units": 0
+      },
+      {
+        "location": "CAAM",
+        "units": 0
+      }
+    ],
+    "legacy_balance_mismatches": 0,
+    "protected_tables": 2,
+    "scoped_moves": true
+  },
+  "netlifyPublished": false,
+  "at": "2026-12-01T21:24:35.905Z"
+}

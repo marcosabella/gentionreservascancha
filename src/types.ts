@@ -1,5 +1,6 @@
 export interface Court {
   id: string;
+  stockLocationId?: string;
   name: string;
   description: string;
   pricePerTurn: number;
@@ -10,6 +11,7 @@ export interface Court {
 
 export interface Booking {
   id: string;
+  stockLocationId?: string;
   courtId: string;
   courtName: string;
   date: string;
@@ -61,6 +63,7 @@ export interface Consumption {
 
 export interface ConsumableItem {
   id: string;
+  stockLocationId?: string;
   name: string;
   price: number;
   category: string;
@@ -75,6 +78,7 @@ export interface ConsumableItem {
 
 export interface StockMovement {
   id: string;
+  location_id?: string;
   created_at: string;
   kind: string;
   quantity: number;
@@ -83,6 +87,20 @@ export interface StockMovement {
   actor_name: string;
   source_kind: string | null;
   source_id: string | null;
+}
+
+export interface StockLocation {
+  id: string;
+  name: string;
+  is_default: boolean;
+}
+
+export interface LocationStock {
+  product_id: string;
+  location_id: string;
+  stock_enabled: boolean;
+  stock_quantity: number;
+  stock_minimum: number;
 }
 
 export interface ConsumableCategory {
@@ -122,6 +140,7 @@ export interface PlayerProfile {
 
 export interface Sale {
   id: string;
+  stockLocationId?: string;
   type: 'direct' | 'booking'; // direct = venta directa, booking = turno finalizado
   date: string;
   time: string;
@@ -298,6 +317,7 @@ export interface AppUser {
   password: string;
   role: UserRole;
   permissions?: string[];
+  courtIds?: string[] | null;
   playerId?: string; // Solo para usuarios tipo 'player'
   isActive: boolean;
   createdAt: string;
@@ -309,6 +329,7 @@ export interface AuthUser {
   username: string;
   role: UserRole;
   permissions?: string[];
+  courtIds?: string[] | null;
   playerId?: string;
   playerData?: PlayerProfile;
 }

@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { Users, Plus, Edit, Trash2, Key, UserCheck, UserX, Search, Shield, User, X } from 'lucide-react';
-import { AppUser, PlayerProfile, AuthUser, UserRole } from '../types';
+import { AppUser, PlayerProfile, AuthUser, UserRole, Court } from '../types';
 import EmployeePermissions from './EmployeePermissions';
+import EmployeeCourtAccess from './EmployeeCourtAccess';
+import { locationManagementEnabled } from '../config/complex';
+import { useInventory } from '../config/InventoryContext';
 import { normalizePermissions } from '../config/permissions';
 import { formatDateTimeArgentina } from '../utils/timeSlots';
 
 interface UserManagementProps {
   users: AppUser[];
   players: PlayerProfile[];
+  courts: Court[];
   currentUser: AuthUser;
-  onCreateUser: (username: string, password: string, role: UserRole, playerId?: string, permissions?: string[]) => Promise<{ success: boolean; error?: string }>;
-  onUpdateUserRole: (userId: string, role: UserRole, playerId?: string, permissions?: string[]) => Promise<{ success: boolean; error?: string }>;
+  onCreateUser: (username: string, password: string, role: UserRole, playerId?: string, permissions?: string[], courtIds?: string[] | null) => Promise<{ success: boolean; error?: string }>;
+  onUpdateUserRole: (userId: string, role: UserRole, playerId?: string, permissions?: string[], courtIds?: string[] | null) => Promise<{ success: boolean; error?: string }>;
   onToggleUserStatus: (userId: string, isActive: boolean) => void;
   onDeleteUser: (userId: string) => void;
   onResetPassword: (userId: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -19,6 +23,7 @@ interface UserManagementProps {
 const UserManagement: React.FC<UserManagementProps> = ({
   users,
   players,
+  courts,
   currentUser,
   onCreateUser,
   onUpdateUserRole,
@@ -26,6 +31,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
   onDeleteUser,
   onResetPassword
 }) => {
+  const inventory = useInventory();
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showPasswordReset, setShowPasswordReset] = useState(false);
@@ -36,12 +42,14 @@ const UserManagement: React.FC<UserManagementProps> = ({
     password: '',
     role: 'player' as UserRole,
     playerId: '',
-    permissions: [] as string[]
+    permissions: [] as string[],
+    courtIds: [] as string[] | null
   });
   const [roleFormData, setRoleFormData] = useState({
     role: 'player' as UserRole,
     playerId: '',
-    permissions: [] as string[]
+    permissions: [] as string[],
+    courtIds: null as string[] | null
   });
   const [resetPassword, setResetPassword] = useState('');
 
@@ -86,7 +94,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
       formData.password,
       formData.role,
       formData.role === 'player' ? formData.playerId : undefined,
-      formData.role === 'employee' ? formData.permissions : []
+      formData.role === 'employee' ? formData.permissions : [],
+      locationManagementEnabled && formData.role === 'employee' ? formData.courtIds : null
     );
 
     if (result.success) {
@@ -96,7 +105,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
         password: '',
         role: 'player',
         playerId: '',
-    permissions: [] as string[]
+        permissions: [] as string[],
+        courtIds: []
       });
       alert('Usuario creado exitosamente');
     } else {
@@ -131,7 +141,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
     setRoleFormData({
       role: user.role,
       playerId: user.playerId || '',
-      permissions: normalizePermissions(user.permissions)
+      permissions: normalizePermissions(user.permissions),
+      courtIds: user.courtIds ?? null
     });
     setShowRoleEdit(true);
   };
@@ -155,7 +166,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
       selectedUser.id,
       roleFormData.role,
       roleFormData.role === 'player' ? roleFormData.playerId : undefined,
-      roleFormData.role === 'employee' ? roleFormData.permissions : []
+      roleFormData.role === 'employee' ? roleFormData.permissions : [],
+      locationManagementEnabled && roleFormData.role === 'employee' ? roleFormData.courtIds : null
     );
 
     if (result.success) {
@@ -164,7 +176,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
       setRoleFormData({
         role: 'player',
         playerId: '',
-    permissions: [] as string[]
+        permissions: [] as string[],
+        courtIds: null
       });
       alert('Rol actualizado exitosamente');
     } else {
@@ -367,6 +380,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
                         {getRoleLabel(user.role)}
                       </span>
+                      {locationManagementEnabled && user.role === 'employee' && <p className="mt-1 max-w-xs whitespace-normal text-xs text-gray-600">
+                        {user.courtIds == null ? 'Todas las canchas' : user.courtIds.length ? user.courtIds.map(id => courts.find(court => court.id === id)?.name ?? 'Cancha eliminada').join(', ') : 'Sin canchas asignadas'}
+                      </p>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(user.isActive)}`}>
@@ -518,7 +534,10 @@ const UserManagement: React.FC<UserManagementProps> = ({
                 </div>
 
                 {formData.role === 'employee' && (
-                  <EmployeePermissions value={formData.permissions} onChange={permissions => setFormData(prev => ({ ...prev, permissions }))} />
+                  <>
+                    {locationManagementEnabled && <EmployeeCourtAccess courts={courts} locations={inventory.locations} value={formData.courtIds} onChange={courtIds => setFormData(prev => ({ ...prev, courtIds }))} />}
+                    <EmployeePermissions value={formData.permissions} onChange={permissions => setFormData(prev => ({ ...prev, permissions }))} />
+                  </>
                 )}
 
                 {formData.role === 'player' && (
@@ -582,7 +601,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
                     setRoleFormData({
                       role: 'player',
                       playerId: '',
-    permissions: [] as string[]
+                      permissions: [] as string[],
+                      courtIds: null
                     });
                   }}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -619,7 +639,10 @@ const UserManagement: React.FC<UserManagementProps> = ({
                 </div>
 
                 {roleFormData.role === 'employee' && (
-                  <EmployeePermissions value={roleFormData.permissions} onChange={permissions => setRoleFormData(prev => ({ ...prev, permissions }))} />
+                  <>
+                    {locationManagementEnabled && <EmployeeCourtAccess courts={courts} locations={inventory.locations} value={roleFormData.courtIds} onChange={courtIds => setRoleFormData(prev => ({ ...prev, courtIds }))} />}
+                    <EmployeePermissions value={roleFormData.permissions} onChange={permissions => setRoleFormData(prev => ({ ...prev, permissions }))} />
+                  </>
                 )}
 
                 {roleFormData.role === 'player' && (
@@ -652,7 +675,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
                       setRoleFormData({
                         role: 'player',
                         playerId: '',
-    permissions: [] as string[]
+                        permissions: [] as string[],
+                        courtIds: null
                       });
                     }}
                     className="flex-1 px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 transition-colors"

@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { buildTournamentRegistrationBatch, tournamentRegistrationPreview } from './utils/tournamentRegistration';
 import { getSaleShares, saleParticipantAmounts } from './utils/saleDistribution';
 import { AccessContext } from './config/AccessContext';
+import { InventoryContext } from './config/InventoryContext';
+import { productsAtLocation } from './utils/locationStock';
+import { stockLineMatchesProduct } from './utils/stock';
 import { hasPermission, tabPermissions } from './config/permissions';
 import type { UserRole } from './types';
 import Sidebar from './components/Sidebar';
@@ -97,12 +100,16 @@ function App() {
     courtUnavailabilities: dbCourtUnavailabilities,
     tournaments: dbTournaments,
     tournamentBillingAvailable,
+    stockLocations,
+    locationStocks,
+    locationStockAvailable,
     sales: dbSales,
     currentAccountEntries: dbCurrentAccountEntries,
     loading: dataLoading,
     error: dataError,
     refetch: refetchData,
     refreshStock,
+    refreshLocations,
     setCourts: setDbCourts,
     setPlayers: setDbPlayers,
     setCategories: setDbCategories,
@@ -114,6 +121,10 @@ function App() {
     setSales: setDbSales,
     setCurrentAccountEntries: setDbCurrentAccountEntries
   } = useSupabaseData(user);
+  const [selectedStockLocation,setSelectedStockLocation] = useState('');
+  const activeStockLocation = stockLocations.some(location => location.id === selectedStockLocation) ? selectedStockLocation : (stockLocations.find(location=>location.is_default)?.id ?? stockLocations[0]?.id ?? '');
+  const locationProducts = React.useMemo(() => locationStockAvailable && activeStockLocation ? productsAtLocation(dbConsumables,locationStocks,activeStockLocation) : dbConsumables,
+    [dbConsumables,locationStocks,activeStockLocation,locationStockAvailable]);
 
   const [users, setUsers] = useState<AppUser[]>([]);
 
@@ -137,6 +148,7 @@ function App() {
   const [showChangePassword, setShowChangePassword] = useState(false);
 
   const [editingCourt, setEditingCourt] = useState<Court | null>(null);
+  const [newCourtLocationId,setNewCourtLocationId] = useState<string | undefined>();
   const [editingConsumable, setEditingConsumable] = useState<ConsumableItem | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<PlayerProfile | null>(null);
   const [editingSale, setEditingSale] = useState<Sale | null>(null);
@@ -154,6 +166,21 @@ function App() {
     startTime: string;
     endTime: string;
   } | null>(null);
+
+  const courtScopeKey = JSON.stringify([user?.id, user?.role, user?.courtIds ?? null]);
+  useEffect(() => {
+    // A changed assignment must also discard dialogs opened for an old court.
+    setShowBookingForm(false);
+    setShowBookingEdit(false);
+    setShowTurnClose(false);
+    setShowRecurringForm(false);
+    setShowSkipDatesManager(false);
+    setEditingBooking(null);
+    setClosingBooking(null);
+    setEditingRecurring(null);
+    setManagingSkipDates(null);
+    setPrefilledBookingData(null);
+  }, [courtScopeKey]);
 
   const isSupabaseDataReady = isSupabaseConfigured && !dataLoading;
 
@@ -429,8 +456,8 @@ function App() {
     return await signIn(username, password);
   };
 
-  const handleCreateUser = async (username: string, password: string, role: UserRole, playerId?: string, permissions: string[] = []) => {
-    const result = await createUserAccount(username, password, role, playerId, permissions);
+  const handleCreateUser = async (username: string, password: string, role: UserRole, playerId?: string, permissions: string[] = [], courtIds: string[] | null = null) => {
+    const result = await createUserAccount(username, password, role, playerId, permissions, courtIds);
     if (result.success) {
       const appUsers = await getAllUsers();
       setUsers(appUsers);
@@ -444,8 +471,8 @@ function App() {
     setUsers(appUsers);
   };
 
-  const handleUpdateUserRole = async (userId: string, role: UserRole, playerId?: string, permissions: string[] = []) => {
-    const result = await updateUserRole(userId, role, playerId, permissions);
+  const handleUpdateUserRole = async (userId: string, role: UserRole, playerId?: string, permissions: string[] = [], courtIds: string[] | null = null) => {
+    const result = await updateUserRole(userId, role, playerId, permissions, courtIds);
     if (result.success) {
       const appUsers = await getAllUsers();
       setUsers(appUsers);
@@ -505,6 +532,7 @@ function App() {
       }
       setShowCourtForm(false);
       setEditingCourt(null);
+      setNewCourtLocationId(undefined);
     } catch (error) {
       console.error('Error saving court:', error);
       alert('Error al guardar la cancha');
@@ -614,8 +642,9 @@ function App() {
     if (!allowEmployee(consumableData.id ? 'products.edit' : 'products.create')) { alert('No tenés permiso para realizar esta acción'); return; }
     try {
       if (isSupabaseDataReady) {
-        const saved = await stockService.saveProduct(consumableData);
+        const saved = await stockService.saveProduct({ ...consumableData, stockLocationId: consumableData.stockLocationId || (locationStockAvailable ? activeStockLocation : undefined) });
         setDbConsumables(prev => consumableData.id ? prev.map(product => product.id === saved.id ? saved : product) : [...prev, saved]);
+        await refreshStock().catch(error=>console.error('Producto guardado; no se pudo actualizar el stock:',error));
       } else {
         throw new Error('Esperá a que se conecte el sistema para guardar el producto');
       }
@@ -767,7 +796,9 @@ function App() {
     try {
       if (isSupabaseDataReady) {
         const booking = currentBookings.find(item => item.id === bookingId);
-        const controlled = booking?.consumptions.some(item => currentConsumables.some(product => product.stockEnabled && product.id === item.consumableId));
+        const location = booking?.stockLocationId || currentCourts.find(court=>court.id===booking?.courtId)?.stockLocationId;
+        const products = locationStockAvailable && location ? productsAtLocation(currentConsumables,locationStocks,location) : currentConsumables;
+        const controlled = booking?.consumptions.some(item => products.some(product => product.stockEnabled && stockLineMatchesProduct(item,product.id)));
         const returnStock = !!controlled && confirm('¿Los productos de esta reserva volvieron físicamente al stock?\nAceptar: reponer las unidades descontadas.\nCancelar: cancelar la reserva sin reponer productos consumidos.');
         await stockService.cancel('bookings', bookingId, returnStock);
         setDbBookings(prev => prev.map(booking => 
@@ -1449,7 +1480,8 @@ function App() {
 
     try {
       if (isSupabaseDataReady) {
-        const controlled = sale?.items.some(item => currentConsumables.some(product => product.id === item.consumableId && product.stockEnabled));
+        const products = locationStockAvailable && sale?.stockLocationId ? productsAtLocation(currentConsumables,locationStocks,sale.stockLocationId) : currentConsumables;
+        const controlled = sale?.items.some(item => products.some(product => product.stockEnabled && stockLineMatchesProduct(item,product.id)));
         const returnStock = !!controlled && confirm('¿La mercadería de esta venta volvió físicamente al stock?\nAceptar: reponer las unidades descontadas.\nCancelar: eliminar la venta sin reponer productos consumidos.');
         await stockService.cancel('sales', saleId, returnStock);
         setDbSales(prev => prev.filter(sale => sale.id !== saleId));
@@ -1582,6 +1614,7 @@ function App() {
 
   return (
     <AccessContext.Provider value={user}>
+    <InventoryContext.Provider value={{available:locationStockAvailable,locations:stockLocations,balances:locationStocks,activeLocationId:activeStockLocation,setActiveLocationId:setSelectedStockLocation}}>
     <div className="app-shell min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
       <Sidebar
@@ -1708,19 +1741,21 @@ function App() {
           {activeTab === 'canchas' && can('courts.view') && (
             <CourtList
               courts={currentCourts}
+              onLocationsChanged={refreshLocations}
               onEditCourt={(court) => {
                 setEditingCourt(court);
+                setNewCourtLocationId(undefined);
                 setShowCourtForm(true);
               }}
               onDeleteCourt={handleCourtDelete}
-              onAddCourt={() => setShowCourtForm(true)}
+              onAddCourt={(locationId) => { setEditingCourt(null); setNewCourtLocationId(locationId); setShowCourtForm(true); }}
             />
           )}
 
           {/* Consumables (Admin only) */}
           {activeTab === 'consumibles' && can('products.view') && (
             <ConsumableList
-              consumables={currentConsumables}
+              consumables={locationProducts}
               categories={currentCategories}
               sales={currentSales}
               bookings={currentBookings}
@@ -1730,7 +1765,7 @@ function App() {
               }}
               onDeleteConsumable={handleConsumableDelete}
               onStockChanged={refreshStock}
-              onAddConsumable={() => setShowConsumableForm(true)}
+              onAddConsumable={() => { setEditingConsumable(null); setShowConsumableForm(true); }}
               onCategoriesUpdate={handleCategoriesUpdate}
             />
           )}
@@ -1810,6 +1845,7 @@ function App() {
           {activeTab === 'usuarios' && isAdmin() && (
             <UserManagement
               users={users}
+              courts={currentCourts}
               players={currentPlayers}
               currentUser={user!}
               onCreateUser={handleCreateUser}
@@ -1846,10 +1882,12 @@ function App() {
       {showCourtForm && (
         <CourtEditForm
           court={editingCourt}
+          defaultLocationId={newCourtLocationId}
           onSave={handleCourtSave}
           onCancel={() => {
             setShowCourtForm(false);
             setEditingCourt(null);
+            setNewCourtLocationId(undefined);
           }}
         />
       )}
@@ -1997,6 +2035,7 @@ function App() {
         />
       )}
     </div>
+    </InventoryContext.Provider>
     </AccessContext.Provider>
   );
 }

@@ -1,18 +1,29 @@
 import { endTimeToMinutes } from '../utils/availability';
-import { ActionButton } from '../config/AccessContext';
-import React from 'react';
+import { AccessContext, ActionButton } from '../config/AccessContext';
+import React, { useContext, useState } from 'react';
 import { MapPin, Star, Clock, Zap, Edit, Trash2, Plus, Eye } from 'lucide-react';
 import { Court } from '../types';
 import { formatCurrency } from '../utils/timeSlots';
+import { useInventory } from '../config/InventoryContext';
+import LocationManagement from './LocationManagement';
 
 interface CourtListProps {
   courts: Court[];
   onEditCourt: (court: Court) => void;
   onDeleteCourt: (courtId: string) => void;
-  onAddCourt: () => void;
+  onAddCourt: (locationId?: string) => void;
+  onLocationsChanged: () => Promise<void>;
 }
 
-const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCourt, onAddCourt }) => {
+const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCourt, onAddCourt, onLocationsChanged }) => {
+  const inventory = useInventory();
+  const user = useContext(AccessContext);
+  const [tab,setTab] = useState<'locations' | 'courts'>('courts');
+  const [locationFilter,setLocationFilter] = useState('all');
+  const canManageLocations = user?.role==='admin' && inventory.available;
+  const activeTab = canManageLocations ? tab : 'courts';
+  const effectiveLocation = inventory.available && inventory.locations.some(location=>location.id===locationFilter) ? locationFilter : 'all';
+  const visibleCourts = effectiveLocation==='all' ? courts : courts.filter(court=>court.stockLocationId===effectiveLocation);
   const getFeatureIcon = (feature: string) => {
     if (feature.includes('LED') || feature.includes('Iluminación')) return <Zap className="w-4 h-4" />;
     if (feature.includes('Techada') || feature.includes('Aire')) return <Star className="w-4 h-4" />;
@@ -24,18 +35,33 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Gestión de Canchas</h2>
-          <p className="text-gray-600">Administra canchas, precios y características</p>
+          <h2 className="text-2xl font-bold text-gray-900">{inventory.available ? 'Sedes y Canchas' : 'Gestión de Canchas'}</h2>
+          <p className="text-gray-600">{inventory.available ? 'Administra las sedes y sus canchas, precios y horarios' : 'Administra las canchas, precios y horarios'}</p>
         </div>
-        <ActionButton permission="courts.create"
-          onClick={onAddCourt}
+        {activeTab==='courts' && <ActionButton permission="courts.create"
+          onClick={()=>onAddCourt(effectiveLocation==='all' ? undefined : effectiveLocation)}
           className="flex items-center space-x-2 bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
         >
           <Plus className="w-5 h-5" />
           <span>Nueva Cancha</span>
-        </ActionButton>
+        </ActionButton>}
       </div>
 
+      {inventory.available && <div role="tablist" aria-label="Sedes y Canchas" className="flex gap-2 border-b border-gray-200">
+        {canManageLocations && <button type="button" role="tab" id="locations-tab" aria-controls="locations-panel" aria-selected={activeTab==='locations'} onClick={()=>setTab('locations')}
+          className={`border-b-2 px-5 py-3 font-medium ${activeTab==='locations' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>Sede</button>}
+        <button type="button" role="tab" id="courts-tab" aria-controls="courts-panel" aria-selected={activeTab==='courts'} onClick={()=>setTab('courts')}
+          className={`border-b-2 px-5 py-3 font-medium ${activeTab==='courts' ? 'border-green-600 text-green-700' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>Cancha</button>
+      </div>}
+      {activeTab==='locations' && <section role="tabpanel" id="locations-panel" aria-labelledby="locations-tab">
+        <LocationManagement courts={courts} onChanged={onLocationsChanged} />
+      </section>}
+      {activeTab==='courts' && <section role={inventory.available ? 'tabpanel' : undefined} id="courts-panel" aria-labelledby={inventory.available ? 'courts-tab' : undefined} aria-label={inventory.available ? undefined : 'Canchas'} className="space-y-6">
+      {inventory.available && <label className="block max-w-sm text-sm font-medium text-gray-700">Filtrar canchas por sede
+        <select aria-label="Filtrar canchas por sede" value={effectiveLocation} onChange={event=>setLocationFilter(event.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+          <option value="all">Todas las sedes</option>{inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+        </select>
+      </label>}
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-lg border border-gray-200">
@@ -45,7 +71,7 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
             </div>
             <div>
               <p className="text-sm text-gray-600">Total Canchas</p>
-              <p className="text-xl font-bold text-gray-900">{courts.length}</p>
+              <p className="text-xl font-bold text-gray-900">{visibleCourts.length}</p>
             </div>
           </div>
         </div>
@@ -58,7 +84,7 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
             <div>
               <p className="text-sm text-gray-600">Precio Promedio</p>
               <p className="text-xl font-bold text-gray-900">
-                {formatCurrency(courts.reduce((sum, c) => sum + c.pricePerTurn, 0) / courts.length || 0)}
+                {formatCurrency(visibleCourts.reduce((sum, c) => sum + c.pricePerTurn, 0) / visibleCourts.length || 0)}
               </p>
             </div>
           </div>
@@ -72,7 +98,7 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
             <div>
               <p className="text-sm text-gray-600">Precio Máximo</p>
               <p className="text-xl font-bold text-gray-900">
-                {formatCurrency(Math.max(...courts.map(c => c.pricePerTurn), 0))}
+                {formatCurrency(Math.max(...visibleCourts.map(c => c.pricePerTurn), 0))}
               </p>
             </div>
           </div>
@@ -88,6 +114,7 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Cancha
                 </th>
+                {inventory.available && <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sede</th>}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Descripción
                 </th>
@@ -106,7 +133,7 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {courts.map(court => (
+              {visibleCourts.map(court => (
                 <tr key={court.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
@@ -119,6 +146,9 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
                       </div>
                     </div>
                   </td>
+                  {inventory.available && <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-700">
+                    {inventory.locations.find(location=>location.id===court.stockLocationId)?.name ?? 'Sin sede asignada'}
+                  </td>}
                   <td className="px-6 py-4">
                     <div className="text-sm text-gray-900 max-w-xs">
                       {court.description}
@@ -181,11 +211,11 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
           </table>
         </div>
 
-        {courts.length === 0 && (
+        {visibleCourts.length === 0 && (
           <div className="text-center py-12">
             <MapPin className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No hay canchas registradas</h3>
-            <p className="text-gray-600">Comienza agregando tu primera cancha</p>
+            <h3 className="text-lg font-medium text-gray-900 mb-2">{effectiveLocation==='all' ? 'No hay canchas registradas' : 'No hay canchas en esta sede'}</h3>
+            <p className="text-gray-600">Agregá una cancha y seleccioná la sede a la que pertenece.</p>
           </div>
         )}
       </div>
@@ -201,10 +231,11 @@ const CourtList: React.FC<CourtListProps> = ({ courts, onEditCourt, onDeleteCour
           </div>
           <div>
             <p><strong>Cancelación:</strong> Hasta 24hs antes</p>
-            <p><strong>Total de canchas:</strong> {courts.length}</p>
+            <p><strong>Total de canchas:</strong> {visibleCourts.length}</p>
           </div>
         </div>
       </div>
+      </section>}
     </div>
   );
 };

@@ -1,0 +1,55 @@
+{
+  "client": "r24-padel",
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "counts": {
+      "account_entries": 0,
+      "auth_users": 1,
+      "blocks": 0,
+      "bookings": 0,
+      "cash_movements": 0,
+      "courts": 3,
+      "players": 0,
+      "recurring": 0,
+      "sales": 0,
+      "users": 1
+    },
+    "digest": "081f0c37cea8dcc53855b87677336fec",
+    "migration": "employee_court_access",
+    "reports": "management_report_data(date,date)",
+    "reports_prerequisite": true,
+    "scope_column": true
+  },
+  "after": {
+    "counts": {
+      "account_entries": 0,
+      "auth_users": 1,
+      "blocks": 0,
+      "bookings": 0,
+      "cash_movements": 0,
+      "courts": 3,
+      "players": 0,
+      "recurring": 0,
+      "sales": 0,
+      "users": 1
+    },
+    "digest": "081f0c37cea8dcc53855b87677336fec",
+    "migration": "employee_court_access",
+    "reports": "management_report_data(date,date)",
+    "reports_prerequisite": true,
+    "scope_column": true
+  },
+  "checks": {
+    "anonymous_helper_callable": false,
+    "assignment_guard": true,
+    "base_reports_callable": false,
+    "mutation_guards": 9,
+    "reports_callable": true,
+    "restricted_profiles": 0,
+    "scope_editable": false,
+    "scope_readable": true,
+    "scoped_tables": 9
+  },
+  "recordsPreserved": true,
+  "at": "2026-12-01T14:44:40.049Z"
+}
