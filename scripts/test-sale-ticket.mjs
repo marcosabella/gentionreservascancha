@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 const compiled = await build({
   entryPoints: ['src/utils/saleTicket.ts'], bundle: true, write: false, format: 'cjs', platform: 'node',
-  define: { 'import.meta.env': JSON.stringify({ VITE_COMPLEX_NAME: 'PURA VIDA', BASE_URL: '/' }) },
+  define: { 'import.meta.env': JSON.stringify({ VITE_COMPLEX_NAME: 'R24 PADEL', BASE_URL: '/' }) },
 });
 const module = { exports: {} };
 let popup, warning, prints = 0;
@@ -23,8 +23,8 @@ let html = saleTicketHtml(sale);
 assert.equal(saleTicketReference({ id: '6c289d45-5349-4070-a3bd-e611b22b690d', date: '2026-11-25' }), '20261125-6C289D45');
 assert(html.includes('Comprobante N°:</b> 20261125-SALE123'));
 assert(!html.includes('Referencia de venta:'));
-assert(html.includes('PURA VIDA'));
-assert(html.includes('/logo-pura-vida-transparente.png'));
+assert(html.includes('R24 PADEL'));
+assert(html.includes('/logo-r24-padel-transparente.png'));
 assert(html.includes('size:80mm auto'));
 assert(html.includes('25/11/2026'));
 assert(html.includes('17:45'));

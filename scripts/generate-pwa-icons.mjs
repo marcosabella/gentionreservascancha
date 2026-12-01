@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 // Preserve the existing brand artwork, centered within the maskable safe area.
 mkdirSync('public/pwa', { recursive: true });
-for (const [name, logo] of [['padel-center', 'logo-padel-center-transparente.png'], ['pura-vida', 'logo-pura-vida-transparente.png']]) {
+for (const [name, logo] of [['padel-center', 'logo-padel-center-transparente.png'], ['r24-padel', 'logo-r24-padel-transparente.png']]) {
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
 Add-Type -AssemblyName System.Drawing
 $brandImage = [System.Drawing.Image]::FromFile($env:PWA_LOGO_SOURCE)
@@ -27,4 +27,4 @@ try {
 } finally { $brandImage.Dispose() }
 `], { env: { ...process.env, PWA_LOGO_SOURCE: resolve('public', logo), PWA_ICON_PREFIX: resolve('public/pwa', name) }, windowsHide: true, stdio: 'inherit' });
 }
-console.log('PWA icons generated for Padel Center and Pura Vida.');
+console.log('PWA icons generated for Padel Center and R24 Pádel.');

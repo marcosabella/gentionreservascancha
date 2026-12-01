@@ -2,14 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
 if (process.argv.includes('--site-only')) {
-  const url = 'https://multiespaciopuravida.netlify.app';
+  const url = 'https://r24padel.netlify.app';
   const response = await fetch(url);
   const html = await response.text();
   const assetPath = html.match(/src="([^"]+\.js)"/)?.[1];
   if (!response.ok || !assetPath) throw new Error('Published site HTML is invalid.');
   const asset = await fetch(new URL(assetPath, url));
   const bundle = await asset.text();
-  if (!asset.ok || !bundle.includes('qsvdpdifygmzdawxfyqv') || bundle.includes('zcixnnzxxkylotbjudhk') || !bundle.includes('PURA VIDA')) {
+  if (!asset.ok || !bundle.includes('qsvdpdifygmzdawxfyqv') || bundle.includes('zcixnnzxxkylotbjudhk') || !bundle.includes('R24 PADEL')) {
     throw new Error('Published bundle does not match Pura Vida.');
   }
   const groupedSidebar = ['Calendario de reservas', 'Listado de reservas', 'Ventas y cobros', 'Productos y precios', 'Usuarios y permisos']

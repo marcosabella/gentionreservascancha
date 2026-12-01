@@ -76,7 +76,7 @@ for (const [name,size] of [['notification-ball',192], ['notification-ball-badge'
   assert.equal(png.toString('ascii',1,4), 'PNG');
   assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size);
 }
-for (const [brand, prefix] of [['PADEL CENTER', 'padel-center'], ['PURA VIDA', 'pura-vida']]) {
+for (const [brand, prefix] of [['PADEL CENTER', 'padel-center'], ['R24 PADEL', 'r24-padel']]) {
   const manifest = pwaManifest(brand);
   assert.equal(manifest.display, 'standalone'); assert.equal(manifest.start_url, './'); assert.equal(manifest.id, './');
   for (const icon of manifest.icons) {

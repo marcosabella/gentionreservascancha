@@ -59,7 +59,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onLogin, loading, error }) => {
         {/* Header */}
         <div className="text-center mb-8">
           {complexLogo ? (
-            <h1 className="mb-4"><img src={complexLogo} alt={complexName} className={`mx-auto h-auto max-w-full object-contain ${complexName.toUpperCase() === 'PURA VIDA' ? 'w-52' : 'w-64 rounded-xl'}`} /></h1>
+            <h1 className="mb-4"><img src={complexLogo} alt={complexName} className={`mx-auto h-auto max-w-full object-contain ${complexName === 'R24 PADEL' ? 'w-52' : 'w-64 rounded-xl'}`} /></h1>
           ) : (
             <>
               <div className="w-16 h-16 bg-green-600 rounded-full flex items-center justify-center mx-auto mb-4">

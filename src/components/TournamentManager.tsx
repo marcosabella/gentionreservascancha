@@ -1002,17 +1002,25 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_11rem_auto_auto] items-end gap-4">
+          <div className="min-w-0">
+            <label htmlFor="tournament-name" className="block text-sm font-medium text-gray-700 mb-1">Nombre del torneo</label>
             <input
+              id="tournament-name"
               value={tournament.name}
               onChange={(event) => updateDraft({ name: event.target.value })}
               disabled={!isAdmin}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+              className="h-11 w-full border border-gray-300 rounded-lg px-3 py-2"
             />
           </div>
-          <label className="flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 mt-6">
+          {isAdmin && <div>
+            <label htmlFor="tournament-registration-fee" className="block text-sm font-medium text-gray-700 mb-1">Importe por jugador</label>
+            <input id="tournament-registration-fee" type="number" min="0" step="0.01" value={draft.registrationFee ?? 0}
+              disabled={!registrationBillingAvailable}
+              onChange={event => updateDraft({ registrationFee: Number(event.target.value) })}
+              className="h-11 w-full border border-gray-300 rounded-lg px-3 py-2" />
+          </div>}
+          <label className="flex h-11 items-center gap-3 whitespace-nowrap bg-gray-50 border border-gray-200 rounded-lg px-4 py-2">
             <input
               type="checkbox"
               checked={tournament.isActive}
@@ -1022,25 +1030,14 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             />
             <span className="font-medium text-gray-800">Torneo activo</span>
           </label>
-        </div>
-      </div>
-
-      {isAdmin && <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-4" aria-label="Inscripciones del torneo">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">Inscripciones</h3>
-            <label htmlFor="tournament-registration-fee" className="block mt-3 text-sm font-medium text-gray-700">Importe por jugador</label>
-            <input id="tournament-registration-fee" type="number" min="0" step="0.01" value={draft.registrationFee ?? 0}
-              disabled={!registrationBillingAvailable}
-              onChange={event => updateDraft({ registrationFee: Number(event.target.value) })}
-              className="mt-1 w-48 border border-gray-300 rounded-lg px-3 py-2" />
-          </div>
-          {registrationBillingAvailable && onGenerateRegistrations && <button type="button" onClick={() => { setSaveMessage(''); setShowRegistrationReview(true); }}
+          {isAdmin && registrationBillingAvailable && onGenerateRegistrations && <button type="button" onClick={() => { setSaveMessage(''); setShowRegistrationReview(true); }}
             disabled={!registrationPreview.validFee || !registrationPreview.pending.length}
-            className="rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
             Generar inscripciones
           </button>}
         </div>
+
+      {isAdmin && <section className="space-y-4" aria-label="Inscripciones del torneo">
         <p className="text-sm text-gray-600">Agregar o cambiar jugadores no genera cargos. Cuando confirmes la lista, generá una venta en cuenta corriente por jugador. Los cobros se registran desde Cuenta Corriente, como siempre.</p>
         <p className="text-sm text-gray-700">{registrationPreview.pending.length} por generar · {registrationPreview.alreadyGenerated} ya generadas en la lista actual · Total a generar: <strong>{formatCurrency(registrationPreview.total)}</strong></p>
         {!registrationBillingAvailable ? <p className="text-sm text-amber-800">La generación de inscripciones todavía no está habilitada en la base conectada. Podés seguir gestionando los jugadores y las parejas.</p> : !onGenerateRegistrations && <p className="text-sm text-amber-800">Necesitás permiso para registrar ventas para generar las inscripciones.</p>}
@@ -1053,6 +1050,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           </div>
         </>}
       </section>}
+      </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-2">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">

@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto';
 
+function appBrand(brand) {
+  return ['PURA VIDA', 'R24 PADEL', 'R24PADEL'].includes(brand.toUpperCase())
+    ? { id: 'r24-padel', name: 'R24 Pádel' }
+    : { id: 'padel-center', name: 'Padel Center' };
+}
+
 export function pwaManifest(brand) {
-  const puraVida = brand.toUpperCase() === 'PURA VIDA';
-  const id = puraVida ? 'pura-vida' : 'padel-center';
-  const name = puraVida ? 'Pura Vida' : 'Padel Center';
+  const { id, name } = appBrand(brand);
   return {
     id: './', name: `${name} · Reservas`, short_name: name, description: `Reservas, movimientos y cuenta del jugador de ${name}.`,
     lang: 'es-AR', start_url: './', scope: './', display: 'standalone',
@@ -13,7 +17,7 @@ export function pwaManifest(brand) {
 }
 
 export function pwaWorker(brand, version = 'development') {
-  const name = brand.toUpperCase() === 'PURA VIDA' ? 'Pura Vida' : 'Padel Center';
+  const { name } = appBrand(brand);
   const offline = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name} · Sin conexión</title><style>body{margin:0;padding:24px;min-height:85vh;display:grid;place-items:center;background:#f8fafc;color:#17251e;font:16px system-ui}main{max-width:420px;padding:24px;background:white;border:1px solid #d1d5db;border-radius:16px}h1{font-size:24px}p{line-height:1.6}a{display:inline-block;margin-top:12px;padding:12px 18px;border-radius:8px;background:#166534;color:white;text-decoration:none}</style></head><body><main><h1>Necesitás conexión a Internet</h1><p>Conectate para ver tus reservas y movimientos o realizar operaciones en ${name}.</p><a href="./">Volver a intentar</a></main></body></html>`;
   return `// Build: ${version}
 // Navigation is always requested from the network. No account or reservation data is cached.
@@ -64,7 +68,7 @@ self.addEventListener('fetch', event => {
 
 export default function pwaBuild(brand) {
   const manifest = pwaManifest(brand);
-  const id = brand.toUpperCase() === 'PURA VIDA' ? 'pura-vida' : 'padel-center';
+  const { id } = appBrand(brand);
   return {
     name: 'complex-installable-app', apply: 'build',
     transformIndexHtml() {

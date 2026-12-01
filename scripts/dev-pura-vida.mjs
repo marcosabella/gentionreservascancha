@@ -24,7 +24,7 @@ const server = spawn(process.execPath, [
     ...process.env,
     VITE_SUPABASE_URL: isolated ? result.API_URL : `https://${projectRef}.supabase.co`,
     VITE_SUPABASE_ANON_KEY: anonKey,
-    VITE_COMPLEX_NAME: 'PURA VIDA',
+    VITE_COMPLEX_NAME: 'R24 PADEL',
     VITE_DEV_COURT_END_TIME: closingTime,
     VITE_TEST_ENVIRONMENT: isolated ? 'true' : 'false',
     VITE_SUPABASE_FUNCTIONS_URL: isolated ? 'http://127.0.0.1:56010/functions/v1' : '',

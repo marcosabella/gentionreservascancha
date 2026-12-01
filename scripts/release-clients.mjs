@@ -6,7 +6,8 @@ import { createReleaseManifest, MANIFEST_NAME, validateManifest, verifyReleaseDi
 
 const clients = {
   'padel-center': { project: 'zcixnnzxxkylotbjudhk', site: 'padelcenter', brand: 'PADEL CENTER' },
-  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', site: 'multiespaciopuravida', brand: 'PURA VIDA' },
+  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL' },
+  'r24-padel': { project: 'qsvdpdifygmzdawxfyqv', site: 'r24padel', brand: 'R24 PADEL' },
 };
 const [command, name] = process.argv.slice(2);
 const client = clients[name];
@@ -116,7 +117,12 @@ async function api(path,{method='GET',body,contentType='application/json'}={}) {
   }
   return result;
 }
-const sites=await api('/sites?per_page=100');const site=sites.find(site=>site.name===client.site);
+const sites=await api('/sites?per_page=100');
+let site=sites.find(site=>site.name===client.site);
+if(!site && command==='deploy' && client.site==='r24padel') {
+  const previous=sites.find(item=>item.name==='multiespaciopuravida');
+  if(previous) site=await api(`/sites/${previous.id}`,{method:'PATCH',body:{name:'r24padel'}});
+}
 if(!site)throw Error('Expected existing Netlify site not found');
 if(command==='deploy') {
   verifyBundle();

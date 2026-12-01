@@ -1,0 +1,20 @@
+{
+  "url": "https://r24padel.netlify.app",
+  "project": "qsvdpdifygmzdawxfyqv",
+  "html": 200,
+  "javascript": 200,
+  "correctDatabase": true,
+  "currentBuild": true,
+  "cash": true,
+  "finalCashReceipts": true,
+  "playerCredit": true,
+  "bookingNotifications": true,
+  "bookingPush": true,
+  "playerAnnouncements": true,
+  "announcementPlayerSelection": true,
+  "announcementHistory": true,
+  "separateNotificationTabs": true,
+  "playerAppInstall": true,
+  "localUpdates": false,
+  "at": "2026-12-01T12:40:05.077Z"
+}

@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
-const siteName = 'multiespaciopuravida';
+const siteName = 'r24padel';
 const projectRef = 'qsvdpdifygmzdawxfyqv';
 const config = JSON.parse(readFileSync(join(process.env.APPDATA, 'netlify/Config/config.json'), 'utf8'));
 const token = (config.users[config.userId] ?? Object.values(config.users)[0])?.auth?.token;
@@ -44,7 +44,7 @@ if (!anonKey) throw new Error('Pura Vida public API key not found.');
 const environment = {
   VITE_SUPABASE_URL: `https://${projectRef}.supabase.co`,
   VITE_SUPABASE_ANON_KEY: anonKey,
-  VITE_COMPLEX_NAME: 'PURA VIDA',
+  VITE_COMPLEX_NAME: 'R24 PADEL',
 };
 // Save only public frontend settings on this site. No service role key is deployed.
 const envPath = `/accounts/${site.account_id}/env`;
@@ -80,7 +80,7 @@ for (const path of filePaths) {
   uploads.set(hash, { path: urlPath, data });
 }
 const deploy = await api(`/sites/${site.id}/deploys`, {
-  method: 'POST', body: { files, draft: false, title: 'Pura Vida - base independiente' },
+  method: 'POST', body: { files, draft: false, title: 'R24 Pádel - misma base de datos' },
 });
 for (const hash of deploy.required ?? []) {
   const file = uploads.get(hash);

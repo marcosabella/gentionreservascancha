@@ -1,10 +1,11 @@
 // Each deployment supplies its own branding; existing Padel deployments retain
 // their current name when no override is configured.
-export const complexName = import.meta.env.VITE_COMPLEX_NAME?.trim() || 'PADEL CENTER';
+const configuredName = import.meta.env.VITE_COMPLEX_NAME?.trim() || 'PADEL CENTER';
+export const complexName = ['PURA VIDA', 'R24PADEL'].includes(configuredName.toUpperCase()) ? 'R24 PADEL' : configuredName;
 
 const logos: Record<string, string> = {
   'PADEL CENTER': 'logo-padel-center-transparente.png',
-  'PURA VIDA': 'logo-pura-vida-transparente.png',
+  'R24 PADEL': 'logo-r24-padel-transparente.png',
 };
 const logo = logos[complexName.toUpperCase()];
 export const complexLogo = logo ? import.meta.env.BASE_URL + logo : undefined;

@@ -6,10 +6,10 @@ import { resolve, join } from 'node:path';
 
 const targets = {
   'padel-center': { project: 'zcixnnzxxkylotbjudhk', url: 'https://padelcenter.netlify.app/' },
-  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', url: 'https://multiespaciopuravida.netlify.app/' },
+  'pura-vida': { project: 'qsvdpdifygmzdawxfyqv', url: 'https://r24padel.netlify.app/' },
 };
 const [command, name] = process.argv.slice(2), target = targets[name];
-assert(target && ['configure', 'verify', 'enable-reminders'].includes(command), 'Expected configure|verify|enable-reminders padel-center|pura-vida');
+assert(target && ['configure', 'verify', 'enable-reminders', 'update-url'].includes(command), 'Expected configure|verify|enable-reminders|update-url padel-center|pura-vida');
 const temporary = resolve('dev/release.local'); mkdirSync(temporary, { recursive: true });
 // All private material stays in an ignored local backup and Supabase secrets.
 const secretFile = join(temporary, `${name}-booking-push.env`);
@@ -24,6 +24,12 @@ function query(sql) {
     const output = cli(['db', 'query', '--linked', '--project-ref', target.project, '--file', file, '--output', 'json']);
     return JSON.parse(output.slice(output.indexOf('{'), output.lastIndexOf('}') + 1)).rows;
   } finally { unlinkSync(file); }
+}
+if (command === 'update-url') {
+  const [state] = query(`UPDATE public.booking_push_config SET app_url = '${target.url}' WHERE singleton RETURNING app_url;`);
+  assert.equal(state?.app_url, target.url);
+  console.log(JSON.stringify({ project: target.project, appUrl: state.app_url }));
+  process.exit(0);
 }
 if (command === 'enable-reminders') {
   query('UPDATE public.booking_push_config SET reminders_enabled = true WHERE singleton; SELECT true AS enabled;');
