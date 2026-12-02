@@ -1,8 +1,8 @@
-# Instalación móvil del panel jugador
+# Instalación móvil de los paneles administrador y jugador
 
-El panel jugador muestra **Instalar app** en pantallas menores a 768 px y en un contexto seguro. El acceso sigue usando la web pública y las credenciales habituales del complejo.
+Los paneles administrador y jugador muestran **Instalar app** en pantallas menores a 768 px y en un contexto seguro. El acceso sigue usando la web pública y las credenciales habituales del complejo.
 
-- En navegadores que emiten `beforeinstallprompt`, el botón abre la confirmación del navegador. El evento se captura al iniciar la app, antes del ingreso, para conservarlo hasta que el jugador abra su panel.
+- En navegadores que emiten `beforeinstallprompt`, el botón abre la confirmación del navegador. El evento se captura al iniciar la app, antes del ingreso, para conservarlo hasta que el administrador o el jugador abra su panel.
 - Cuando el navegador todavía no ofrece la confirmación o no implementa ese evento, el botón muestra instrucciones del menú del navegador.
 - En iPhone e iPad se indican los pasos de Safari: Compartir, Agregar a pantalla de inicio y Agregar. La instalación requiere la confirmación del usuario en su dispositivo.
 - Al abrir la aplicación en modo independiente o recibir `appinstalled`, la tarjeta de instalación se oculta. No se guarda una marca permanente que impida volver a instalar si el usuario la desinstala.
