@@ -3,7 +3,9 @@ import { tournamentRegistrationPreview } from '../utils/tournamentRegistration';
 import { formatCurrency } from '../utils/timeSlots';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../config/AccessContext';
-import { Check, GitBranch, List, Plus, Save, Search, Trash2, Trophy, User, Users, X } from 'lucide-react';
+import { Check, GitBranch, List, Plus, Save, Search, Trash2, Trophy, User, Users, X, Printer, FileDown } from 'lucide-react';
+import { complexLogo, complexName } from '../config/complex';
+import { exportTournamentReport, tournamentReportChoices, type TournamentReportSectionId } from '../utils/tournamentReport';
 import {
   PlayerProfile,
   Tournament,
@@ -74,6 +76,10 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const players = [...registeredPlayers, ...createdPlayers.filter(player => !registeredPlayers.some(item => item.id === player.id))];
   const [showNewPlayer, setShowNewPlayer] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [preparingReport, setPreparingReport] = useState(false);
+  const [reportSections,setReportSections] = useState<TournamentReportSectionId[]>(()=>tournamentReportChoices.map(choice=>choice.id));
+  const [showReportOptions,setShowReportOptions] = useState(false);
+  const [reportError, setReportError] = useState('');
   const savingRef = useRef(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [showRegistrationReview, setShowRegistrationReview] = useState(false);
@@ -812,6 +818,13 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   const tournament = readOnlyTournament;
   if (!tournament) return null;
+  const exportReport = async (print: boolean) => {
+    if(preparingReport || !reportSections.length) return;
+    setPreparingReport(true);setReportError('');
+    try { await exportTournamentReport(tournament,{brand:{name:complexName,logo:complexLogo},sections:reportSections},print); setShowReportOptions(false); }
+    catch(error) { setReportError(error instanceof Error ? error.message : 'No se pudo generar el reporte del torneo.'); }
+    finally {setPreparingReport(false);}
+  };
 
   const unassignedZonePairs = tournament.pairs.filter(pair =>
     !tournament.zones.some(zone => zone.pairIds.includes(pair.id))
@@ -942,6 +955,34 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   return (
     <fieldset disabled={saving} className="min-w-0 space-y-6">
+      {showReportOptions && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={event=>{if(event.target===event.currentTarget && !preparingReport) setShowReportOptions(false);}} onKeyDown={event=>{if(event.key==='Escape' && !preparingReport) setShowReportOptions(false);}}>
+        <div role="dialog" aria-modal="true" aria-labelledby="tournament-report-title" className="max-h-[90vh] w-full max-w-lg space-y-5 overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 id="tournament-report-title" className="text-xl font-bold text-gray-900">Imprimir o exportar torneo</h3>
+              <p className="mt-1 text-sm font-medium text-gray-600">{tournament.name}</p>
+            </div>
+            <button type="button" autoFocus disabled={preparingReport} onClick={()=>setShowReportOptions(false)} aria-label="Cerrar opciones del reporte" className="rounded-lg p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-50"><X className="h-5 w-5" /></button>
+          </div>
+          <fieldset disabled={preparingReport} className="space-y-3">
+            <legend className="mb-3 text-sm font-medium text-gray-700">Elegí qué secciones incluir</legend>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg bg-green-50 p-3 text-sm font-semibold text-gray-900">
+              <input type="checkbox" checked={reportSections.length===tournamentReportChoices.length} ref={element=>{if(element) element.indeterminate=reportSections.length>0 && reportSections.length<tournamentReportChoices.length;}} onChange={event=>setReportSections(event.target.checked ? tournamentReportChoices.map(choice=>choice.id) : [])} className="h-4 w-4 accent-green-600" />Todas las secciones
+            </label>
+            {tournamentReportChoices.map(choice=><label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-800">
+              <input type="checkbox" checked={reportSections.includes(choice.id)} onChange={event=>{const checked=event.target.checked;setReportSections(previous=>checked ? [...previous,choice.id] : previous.filter(id=>id!==choice.id));}} className="h-4 w-4 accent-green-600" />{choice.label}
+            </label>)}
+          </fieldset>
+          {!reportSections.length && <p className="text-sm text-amber-800">Seleccioná al menos una sección para imprimir o exportar.</p>}
+          {reportError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{reportError}</p>}
+          {preparingReport && <p role="status" className="text-sm text-gray-600">Preparando reporte...</p>}
+          <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-4">
+            <button type="button" disabled={preparingReport} onClick={()=>setShowReportOptions(false)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancelar</button>
+            <button type="button" disabled={preparingReport || !reportSections.length} onClick={()=>void exportReport(true)} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"><Printer className="h-4 w-4" />Imprimir</button>
+            <button type="button" disabled={preparingReport || !reportSections.length} onClick={()=>void exportReport(false)} className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"><FileDown className="h-4 w-4" />Exportar a PDF</button>
+          </div>
+        </div>
+      </div>}
       {isAdmin && <p role="status" className="text-sm text-gray-600">{saveMessage || "Los jugadores se guardan al agregar la pareja a la lista."}</p>}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
@@ -1002,8 +1043,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_11rem_auto_auto] items-end gap-4">
-          <div className="min-w-0">
+        <div className="flex flex-wrap xl:flex-nowrap items-end gap-2">
+          <div className="min-w-40 flex-1 xl:min-w-0 xl:basis-40">
             <label htmlFor="tournament-name" className="block text-sm font-medium text-gray-700 mb-1">Nombre del torneo</label>
             <input
               id="tournament-name"
@@ -1013,7 +1054,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
               className="h-11 w-full border border-gray-300 rounded-lg px-3 py-2"
             />
           </div>
-          {isAdmin && <div>
+          {isAdmin && <div className="w-28 shrink-0">
             <label htmlFor="tournament-registration-fee" className="block text-sm font-medium text-gray-700 mb-1">Importe por jugador</label>
             <input id="tournament-registration-fee" type="number" min="0" step="0.01" value={draft.registrationFee ?? 0}
               disabled={!registrationBillingAvailable}
@@ -1035,6 +1076,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
             Generar inscripciones
           </button>}
+          <button type="button" onClick={()=>{setReportError('');setShowReportOptions(true);}} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"><Printer className="h-4 w-4" />Imprimir / PDF</button>
         </div>
 
       {isAdmin && <section className="space-y-4" aria-label="Inscripciones del torneo">

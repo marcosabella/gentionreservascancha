@@ -2,7 +2,7 @@ import { ActionButton, AccessContext } from '../config/AccessContext';
 import React, { useContext, useState } from 'react';
 import Pagination from './Pagination';
 import { usePagination } from '../hooks/usePagination';
-import { ShoppingCart, Edit, Trash2, Plus, Package, Utensils, Coffee, Tag, Dumbbell, Gamepad2, Shirt, Zap, Droplets, Apple, Sandwich, Pizza, Cookie, Wine, Beer, Gift, Wrench, Shield, Heart, Search, Calendar } from 'lucide-react';
+import { ShoppingCart, Edit, Trash2, Plus, Package, Utensils, Coffee, Tag, Dumbbell, Gamepad2, Shirt, Zap, Droplets, Apple, Sandwich, Pizza, Cookie, Wine, Beer, Gift, Wrench, Shield, Heart, Search, Calendar, Printer, FileDown } from 'lucide-react';
 import { Booking, ConsumableItem, ConsumableCategory, Sale } from '../types';
 import { useInventory } from '../config/InventoryContext';
 import { formatCurrency } from '../utils/timeSlots';
@@ -10,6 +10,8 @@ import { getCategoryColor } from '../data/categories';
 import CategoryManagementModal from './CategoryManagementModal';
 import StockModal from './StockModal';
 import { assignedProducts } from '../utils/locationStock';
+import { complexLogo, complexName } from '../config/complex';
+import { downloadProductPrices, groupProductPrices, printProductPrices } from '../utils/productPriceReport';
 
 interface ConsumableListProps {
   consumables: ConsumableItem[];
@@ -56,6 +58,8 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   const stockProduct = consumables.find(product => product.id === stockProductId && (!inventory.available || product.stockLocationId === inventory.activeLocationId));
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [reportError, setReportError] = useState('');
 
   const getCategoryIcon = (categoryName: string) => {
     const category = categories.find(cat => cat.name === categoryName);
@@ -98,6 +102,23 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   const { paginatedItems, pagination } = usePagination(
     filteredConsumables, JSON.stringify([searchTerm, dateFrom, dateTo, locationFilter])
   );
+  const reportOptions = {
+    brand: { name: complexName, logo: complexLogo },
+    scope: inventory.available ? (locationFilter === 'all'
+      ? `Sedes autorizadas: ${inventory.locations.map(location => location.name).join(', ')}`
+      : `Sede: ${inventory.locations.find(location => location.id === locationFilter)?.name ?? ''}`) : undefined,
+  };
+  const exportPrices = async (pdf: boolean) => {
+    if(exporting) return;
+    setReportError('');
+    const groups = groupProductPrices(filteredConsumables, categories);
+    try {
+      setExporting(true);
+      if(pdf) await downloadProductPrices(groups, reportOptions);
+      else await printProductPrices(groups, reportOptions);
+    } catch(error) { setReportError(error instanceof Error ? error.message : 'No se pudo generar el listado.'); }
+    finally { setExporting(false); }
+  };
 
   const isDateInRange = (date: string) =>
     (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
@@ -157,6 +178,8 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
         </div>
         <div className="flex flex-wrap gap-2">
         {onCategoriesUpdate && <ActionButton permission="products.categories" onClick={() => setShowCategories(true)} className="rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50">Categorías</ActionButton>}
+        <button disabled={exporting || filteredConsumables.length === 0} onClick={() => void exportPrices(false)} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"><Printer className="h-4 w-4" />Imprimir</button>
+        <button disabled={exporting || filteredConsumables.length === 0} onClick={() => void exportPrices(true)} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"><FileDown className="h-4 w-4" />{exporting ? 'Generando PDF...' : 'Exportar a PDF'}</button>
         <ActionButton permission="products.create"
           onClick={onAddConsumable}
           className="flex items-center space-x-2 bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
@@ -167,6 +190,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
         </div>
       </div>
 
+      {reportError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{reportError}</p>}
       {inventory.available && <label className="block max-w-sm text-sm font-medium text-gray-800">Stock de la sede
         <select aria-label="Stock de la sede" value={locationFilter} onChange={event=>{setLocationFilter(event.target.value); if(event.target.value !== 'all') inventory.setActiveLocationId(event.target.value);}} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
           <option value="all">Todos</option>
