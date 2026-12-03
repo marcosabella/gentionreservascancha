@@ -96,6 +96,7 @@ export interface StockLocation {
 }
 
 export interface LocationStock {
+  is_assigned?: boolean;
   product_id: string;
   location_id: string;
   stock_enabled: boolean;

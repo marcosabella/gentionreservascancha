@@ -123,8 +123,6 @@ function App() {
   } = useSupabaseData(user);
   const [selectedStockLocation,setSelectedStockLocation] = useState('');
   const activeStockLocation = stockLocations.some(location => location.id === selectedStockLocation) ? selectedStockLocation : (stockLocations.find(location=>location.is_default)?.id ?? stockLocations[0]?.id ?? '');
-  const locationProducts = React.useMemo(() => locationStockAvailable && activeStockLocation ? productsAtLocation(dbConsumables,locationStocks,activeStockLocation) : dbConsumables,
-    [dbConsumables,locationStocks,activeStockLocation,locationStockAvailable]);
 
   const [users, setUsers] = useState<AppUser[]>([]);
 
@@ -1755,7 +1753,7 @@ function App() {
           {/* Consumables (Admin only) */}
           {activeTab === 'consumibles' && can('products.view') && (
             <ConsumableList
-              consumables={locationProducts}
+              consumables={currentConsumables}
               categories={currentCategories}
               sales={currentSales}
               bookings={currentBookings}

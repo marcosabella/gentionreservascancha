@@ -74,7 +74,7 @@ export default function StockModal({ product, onClose, onChanged }: { product: C
           if (hasDraft && !confirm('Cambiar de sede descartará los datos de stock que todavía no guardaste. ¿Continuar?')) return;
           inventory.setActiveLocationId(event.target.value);
         }} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
-          {inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
+          {inventory.locations.filter(location => inventory.balances.some(row => row.product_id === product.id && row.location_id === location.id && row.is_assigned)).map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
         </select>
         <span className="mt-1 block text-xs font-normal text-gray-500">Los ingresos, ajustes y el historial corresponden únicamente a la sede seleccionada.</span>
       </label> : locationName && <p className="font-medium text-gray-700">Sede: {locationName}</p>}

@@ -1,5 +1,5 @@
-import { ActionButton } from '../config/AccessContext';
-import React, { useState } from 'react';
+import { ActionButton, AccessContext } from '../config/AccessContext';
+import React, { useContext, useState } from 'react';
 import Pagination from './Pagination';
 import { usePagination } from '../hooks/usePagination';
 import { ShoppingCart, Edit, Trash2, Plus, Package, Utensils, Coffee, Tag, Dumbbell, Gamepad2, Shirt, Zap, Droplets, Apple, Sandwich, Pizza, Cookie, Wine, Beer, Gift, Wrench, Shield, Heart, Search, Calendar } from 'lucide-react';
@@ -9,6 +9,7 @@ import { formatCurrency } from '../utils/timeSlots';
 import { getCategoryColor } from '../data/categories';
 import CategoryManagementModal from './CategoryManagementModal';
 import StockModal from './StockModal';
+import { assignedProducts } from '../utils/locationStock';
 
 interface ConsumableListProps {
   consumables: ConsumableItem[];
@@ -29,7 +30,7 @@ const iconMap = {
 };
 
 const ConsumableList: React.FC<ConsumableListProps> = ({ 
-  consumables, 
+  consumables: catalog,
   categories,
   sales,
   bookings,
@@ -40,10 +41,19 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   onStockChanged
 }) => {
   const inventory = useInventory();
+  const user = useContext(AccessContext);
+  const [locationFilter, setLocationFilter] = useState('all');
+  const unassigned = inventory.available && user?.role === 'admin'
+    ? catalog.filter(product => !inventory.balances.some(row => row.product_id === product.id && row.is_assigned))
+      .map(product => ({...product, stockLocationId: undefined, stockEnabled: false, stockQuantity: 0, stockMinimum: 0}))
+    : [];
+  const consumables = inventory.available
+    ? [...assignedProducts(catalog, inventory.balances, inventory.locations, locationFilter), ...(locationFilter === 'all' ? unassigned : [])]
+    : catalog;
   const [searchTerm, setSearchTerm] = useState('');
   const [showCategories, setShowCategories] = useState(false);
   const [stockProductId, setStockProductId] = useState<string | null>(null);
-  const stockProduct = consumables.find(product => product.id === stockProductId);
+  const stockProduct = consumables.find(product => product.id === stockProductId && (!inventory.available || product.stockLocationId === inventory.activeLocationId));
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
@@ -86,14 +96,14 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   );
 
   const { paginatedItems, pagination } = usePagination(
-    filteredConsumables, JSON.stringify([searchTerm, dateFrom, dateTo])
+    filteredConsumables, JSON.stringify([searchTerm, dateFrom, dateTo, locationFilter])
   );
 
   const isDateInRange = (date: string) =>
     (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
 
   const completedBookings = bookings.filter(booking =>
-    booking.status === 'completed' && isDateInRange(booking.date) && (!inventory.available || booking.stockLocationId === inventory.activeLocationId)
+    booking.status === 'completed' && isDateInRange(booking.date)
   );
 
   const matchesBookingConsumption = (
@@ -111,28 +121,29 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
   };
 
   const soldQuantityByConsumable = new Map<string, number>();
+  const soldKey = (id: string, locationId?: string) => inventory.available ? `${id}:${locationId}` : id;
 
   sales
-    .filter(sale => sale.type === 'direct' && isDateInRange(sale.date) && (!inventory.available || sale.stockLocationId === inventory.activeLocationId))
+    .filter(sale => sale.type === 'direct' && isDateInRange(sale.date))
     .forEach(sale => sale.items.forEach(item => {
       soldQuantityByConsumable.set(
-        item.consumableId,
-        (soldQuantityByConsumable.get(item.consumableId) || 0) + item.quantity
+        soldKey(item.consumableId, sale.stockLocationId),
+        (soldQuantityByConsumable.get(soldKey(item.consumableId, sale.stockLocationId)) || 0) + item.quantity
       );
     }));
 
   completedBookings.forEach(booking => booking.consumptions.forEach(consumption => {
-    const consumable = consumables.find(item => matchesBookingConsumption(consumption, item));
+    const consumable = consumables.find(item => matchesBookingConsumption(consumption, item) && (!inventory.available || item.stockLocationId === booking.stockLocationId));
     if (consumable) {
       soldQuantityByConsumable.set(
-        consumable.id,
-        (soldQuantityByConsumable.get(consumable.id) || 0) + consumption.quantity
+        soldKey(consumable.id, booking.stockLocationId),
+        (soldQuantityByConsumable.get(soldKey(consumable.id, consumable.stockLocationId)) || 0) + consumption.quantity
       );
     }
   }));
 
   const totalUnitsSold = consumables.reduce(
-    (total, consumable) => total + (soldQuantityByConsumable.get(consumable.id) || 0),
+    (total, consumable) => total + (soldQuantityByConsumable.get(soldKey(consumable.id, consumable.stockLocationId)) || 0),
     0
   );
 
@@ -157,10 +168,14 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
       </div>
 
       {inventory.available && <label className="block max-w-sm text-sm font-medium text-gray-800">Stock de la sede
-        <select aria-label="Stock de la sede" value={inventory.activeLocationId} onChange={event=>inventory.setActiveLocationId(event.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+        <select aria-label="Stock de la sede" value={locationFilter} onChange={event=>{setLocationFilter(event.target.value); if(event.target.value !== 'all') inventory.setActiveLocationId(event.target.value);}} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white p-3">
+          <option value="all">Todos</option>
           {inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
         </select>
       </label>}
+      {unassigned.length > 0 && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        Hay productos pendientes de asignar. En «Todos» aparecen como «Sin asignar»; editá cada producto para indicar su sede.
+      </p>}
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {categoryStats.slice(0, 3).map(category => (
@@ -250,16 +265,19 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Categoría
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Precio
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Estado
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Stock
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                {inventory.available && <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Sede del stock
+                </th>}
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Cantidad vendida
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -269,7 +287,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {paginatedItems.map(consumable => (
-                <tr key={consumable.id} className="hover:bg-gray-50">
+                <tr key={`${consumable.id}:${consumable.stockLocationId}`} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${getConsumableCategoryColor(consumable.category)}`}>
@@ -286,7 +304,7 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
                       {getCategoryLabel(consumable.category)}
                     </span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-6 py-4 whitespace-nowrap text-right tabular-nums">
                     <div className="text-lg font-bold text-green-600">
                       {formatCurrency(consumable.price)}
                     </div>
@@ -299,20 +317,22 @@ const ConsumableList: React.FC<ConsumableListProps> = ({
                       </span>
                     </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="px-6 py-4 whitespace-nowrap text-right tabular-nums">
                     <div className="text-lg font-bold text-gray-900">
                       {!consumable.stockEnabled ? <span className="text-sm text-gray-500">Sin control</span> : <span className={(consumable.stockQuantity ?? 0) === 0 ? 'text-red-700' : (consumable.stockQuantity ?? 0) <= (consumable.stockMinimum ?? 0) ? 'text-amber-700' : 'text-green-700'}>{consumable.stockQuantity ?? 0}</span>}
                     </div>
                     {consumable.stockEnabled && <div className="text-xs text-gray-500">{(consumable.stockQuantity ?? 0) === 0 ? 'Sin stock' : (consumable.stockQuantity ?? 0) <= (consumable.stockMinimum ?? 0) ? 'Stock bajo' : 'Disponible'} · Mínimo {consumable.stockMinimum ?? 0}</div>}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  {inventory.available && <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    {inventory.locations.find(location => location.id === consumable.stockLocationId)?.name ?? 'Sin asignar'}
+                  </td>}
+                  <td className="px-6 py-4 whitespace-nowrap text-right tabular-nums">
                     <div className="text-lg font-bold text-gray-900">
-                      {soldQuantityByConsumable.get(consumable.id) || 0}
+                      {soldQuantityByConsumable.get(soldKey(consumable.id, consumable.stockLocationId)) || 0}
                     </div>
-                    <div className="text-xs text-gray-500">unidades</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
-                    <button onClick={() => setStockProductId(consumable.id)} className="inline-flex items-center px-2 py-1 border border-gray-300 rounded hover:bg-gray-50" title={`Stock e historial de ${consumable.name}`}><Package className="w-4 h-4 mr-1" />Stock</button>
+                    <button disabled={inventory.available && !consumable.stockLocationId} onClick={() => { if(consumable.stockLocationId) inventory.setActiveLocationId(consumable.stockLocationId); setStockProductId(consumable.id); }} className="inline-flex items-center px-2 py-1 border border-gray-300 rounded hover:bg-gray-50" title={`Stock e historial de ${consumable.name}`}><Package className="w-4 h-4 mr-1" />Stock</button>
                     <ActionButton permission="products.edit"
                       onClick={() => onEditConsumable(consumable)}
                       className="inline-flex items-center px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"

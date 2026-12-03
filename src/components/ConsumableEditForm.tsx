@@ -78,6 +78,7 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
     const consumableData = {
       ...formData,
       ...(inventory.available ? {stockLocationId} : {}),
+      ...(inventory.available && consumable?.stockLocationId ? {previousStockLocationId: consumable.stockLocationId} : {}),
       initialStock: formData.stockEnabled && !sourceStockEnabled ? Number(formData.initialStock) : undefined,
       id: consumable?.id
     };
@@ -145,8 +146,8 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-6">
             {inventory.available && <div className="space-y-2 rounded-lg bg-gray-50 p-3">
-              <label className="block text-sm font-semibold text-gray-800">Sede de destino del stock
-                <select aria-label="Sede de destino del stock" value={stockLocationId} disabled={saving || (user?.role!=='admin' && inventory.locations.length<=1)} onChange={event=>{
+              <label className="block text-sm font-semibold text-gray-800">Sede del producto
+                <select aria-label="Sede del producto" value={stockLocationId} disabled={saving || (user?.role!=='admin' && inventory.locations.length<=1)} onChange={event=>{
                   if ((formData.initialStock.trim() || formData.stockEnabled!==sourceStockEnabled || formData.stockMinimum!==sourceStockMinimum) && !confirm('Cambiar de sede descartará la configuración de stock que todavía no guardaste. ¿Continuar?')) return;
                   const id=event.target.value;
                   const stock=inventory.balances.find(row=>row.product_id===consumable?.id && row.location_id===id);
@@ -157,7 +158,7 @@ const ConsumableEditForm: React.FC<ConsumableEditFormProps> = ({
                   <option value="" disabled>Seleccionar sede</option>{inventory.locations.map(location=><option key={location.id} value={location.id}>{location.name}</option>)}
                 </select>
               </label>
-              <p className="text-xs text-gray-600">Las existencias se cargan en la sede seleccionada. El nombre, precio y disponibilidad del producto se comparten.</p>
+              <p className="text-xs text-gray-600">El producto queda asignado a esta sede. Cambiarla modifica su asignaci?n; las existencias no se trasladan autom?ticamente.</p>
             </div>}
             {/* Name */}
             <div>
