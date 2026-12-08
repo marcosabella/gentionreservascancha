@@ -29,6 +29,10 @@ Opcionalmente, definir `RELEASE_NOTES` antes del build, con una novedad por lín
 
 El actualizador descarga solo archivos de la interfaz desde `https://padelcenter.netlify.app/`; no ejecuta PHP ni código Node descargado ni reemplaza su propio servidor. Un cambio futuro del protocolo del actualizador puede requerir renovar el paquete inicial.
 
+Los tutoriales de instalación se conservan en el sitio público, pero se excluyen del manifiesto local: sus imágenes sumaban aproximadamente 20 MB y podían agotar los 30 segundos de descarga del actualizador instalado. Esta reducción funciona con las instalaciones existentes, sin reemplazar PHP. `verify padel-center` descarga y comprueba todos los archivos publicados dentro de ese mismo límite antes de dar la publicación por verificada.
+
+Los paquetes XAMPP nuevos permiten hasta 120 segundos para una actualización manual y muestran el archivo y el código HTTP/cURL que falló, o un mensaje específico de tiempo agotado o certificado HTTPS. Estas mejoras del servidor requieren copiar el paquete XAMPP actualizado al equipo del cliente; una actualización de la interfaz no reemplaza `runtime/updater.php`. La app espera hasta 135 segundos antes de cancelar una actualización manual.
+
 ## Comportamiento
 
 - Al abrir o recargar una página se comprueba la publicación y se puede activar la nueva versión antes de entregar el HTML. La variante Node también comprueba al iniciar el servidor.

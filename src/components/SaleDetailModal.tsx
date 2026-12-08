@@ -315,7 +315,7 @@ const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose }) => {
 
           {<button type="button" onClick={() => printSaleTicket(sale)}
             className="mt-6 w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700">
-            <Printer className="w-5 h-5" /> Imprimir ticket (80 mm)
+            <Printer className="w-5 h-5" /> Imprimir ticket (58 mm)
           </button>}
           {/* Close Button */}
           <div className="mt-6">

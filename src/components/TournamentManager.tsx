@@ -6,6 +6,7 @@ import { ActionButton } from '../config/AccessContext';
 import { Check, GitBranch, List, Plus, Save, Search, Trash2, Trophy, User, Users, X, Printer, FileDown } from 'lucide-react';
 import { complexLogo, complexName } from '../config/complex';
 import { exportTournamentReport, tournamentReportChoices, type TournamentReportSectionId } from '../utils/tournamentReport';
+import { tournamentMatchSideName } from '../utils/tournamentMatch';
 import {
   PlayerProfile,
   Tournament,
@@ -546,6 +547,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   };
 
   const updateMatch = (matchId: string, changes: Partial<TournamentMatch>) => {
+    if (!isAdmin) return;
+    if (isEmployee && ('pair1Label' in changes || 'pair2Label' in changes)) return;
     updateDraft({
       matches: draft.matches.map(match => {
         if (match.id !== matchId) return match;
@@ -583,7 +586,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
                   disabled={!isAdmin}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 >
-                  <option value="">Pareja 1</option>
+                  <option value="">{tournamentMatchSideName({ ...match, pair1Id: undefined }, 1, id => pairNameById.get(id), 'Pareja 1')}</option>
                   {allowedPairIds.map(pairId => (
                     <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
                   ))}
@@ -610,7 +613,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
                   disabled={!isAdmin}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2"
                 >
-                  <option value="">Pareja 2</option>
+                  <option value="">{tournamentMatchSideName({ ...match, pair2Id: undefined }, 2, id => pairNameById.get(id), 'Pareja 2')}</option>
                   {allowedPairIds.map(pairId => (
                     <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
                   ))}
@@ -651,8 +654,31 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
     </div>
   );
 
+  const renderPlayoffReferences = (match: TournamentMatch) => match.stage === 'playoff' && isAdmin && !isEmployee && (
+    <div className="space-y-2 rounded-lg bg-blue-50 p-3">
+      <p className="text-sm font-medium text-gray-800">Referencia del cruce</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {([1, 2] as const).map(side => (
+          <label key={side} className="text-sm text-gray-700">
+            Lado {side}
+            <input
+              type="text"
+              value={(side === 1 ? match.pair1Label : match.pair2Label) || ''}
+              onChange={event => updateMatch(match.id, side === 1
+                ? { pair1Label: event.target.value } : { pair2Label: event.target.value })}
+              placeholder={side === 1 ? 'Ej.: 1.º Zona A' : 'Ej.: Ganador Cuarto 2'}
+              className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2"
+            />
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-gray-600">Se muestra en las llaves, horarios y PDF hasta asignar la pareja real. La referencia queda guardada.</p>
+    </div>
+  );
+
   const renderScoreCard = (match: TournamentMatch, allowedPairIds: string[]) => (
     <div key={match.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
+      {renderPlayoffReferences(match)}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <select
           value={match.pair1Id || ''}
@@ -660,7 +686,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           disabled={!isAdmin}
           className="border border-gray-300 rounded-lg px-3 py-2"
         >
-          <option value="">Pareja 1</option>
+          <option value="">{tournamentMatchSideName({ ...match, pair1Id: undefined }, 1, id => pairNameById.get(id), 'Pareja 1')}</option>
           {allowedPairIds.map(pairId => (
             <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
           ))}
@@ -671,7 +697,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           disabled={!isAdmin}
           className="border border-gray-300 rounded-lg px-3 py-2"
         >
-          <option value="">Pareja 2</option>
+          <option value="">{tournamentMatchSideName({ ...match, pair2Id: undefined }, 2, id => pairNameById.get(id), 'Pareja 2')}</option>
           {allowedPairIds.map(pairId => (
             <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
           ))}
@@ -762,6 +788,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   const renderScheduleMatch = (match: TournamentMatch, allowedPairIds: string[]) => (
     <div key={match.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
+      {renderPlayoffReferences(match)}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr_150px_130px] gap-3">
         <select
           value={match.pair1Id || ''}
@@ -769,7 +796,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           disabled={!isAdmin}
           className="border border-gray-300 rounded-lg px-3 py-2"
         >
-          <option value="">Pareja 1</option>
+          <option value="">{tournamentMatchSideName({ ...match, pair1Id: undefined }, 1, id => pairNameById.get(id), 'Pareja 1')}</option>
           {allowedPairIds.map(pairId => (
             <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
           ))}
@@ -780,7 +807,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
           disabled={!isAdmin}
           className="border border-gray-300 rounded-lg px-3 py-2"
         >
-          <option value="">Pareja 2</option>
+          <option value="">{tournamentMatchSideName({ ...match, pair2Id: undefined }, 2, id => pairNameById.get(id), 'Pareja 2')}</option>
           {allowedPairIds.map(pairId => (
             <option key={pairId} value={pairId}>{pairNameById.get(pairId)}</option>
           ))}
@@ -838,9 +865,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
     return roundName || 'Sin ronda';
   };
   const getMatchPairsName = (match: TournamentMatch) => {
-    const pair1Name = match.pair1Id ? pairNameById.get(match.pair1Id) : 'Pareja 1 pendiente';
-    const pair2Name = match.pair2Id ? pairNameById.get(match.pair2Id) : 'Pareja 2 pendiente';
-    return `${pair1Name || 'Pareja 1 pendiente'} vs ${pair2Name || 'Pareja 2 pendiente'}`;
+    return `${tournamentMatchSideName(match, 1, id => pairNameById.get(id), 'Pareja 1 pendiente')} vs ${tournamentMatchSideName(match, 2, id => pairNameById.get(id), 'Pareja 2 pendiente')}`;
   };
   const scheduledMatches = tournament.matches
     .slice()
@@ -864,8 +889,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   ];
   const pairSearchResults = getPairSearchResults();
   const renderBracketMatch = (match: TournamentMatch, matchIndex: number) => {
-    const pair1Name = match.pair1Id ? pairNameById.get(match.pair1Id) : undefined;
-    const pair2Name = match.pair2Id ? pairNameById.get(match.pair2Id) : undefined;
+    const pair1Name = tournamentMatchSideName(match, 1, id => pairNameById.get(id), 'Por definir');
+    const pair2Name = tournamentMatchSideName(match, 2, id => pairNameById.get(id), 'Por definir');
     const pair1Score = match.sets.filter(set => set.pair1Games > set.pair2Games).length;
     const pair2Score = match.sets.filter(set => set.pair2Games > set.pair1Games).length;
     const scoreGridColumns = `minmax(0, 1fr) repeat(${match.sets.length}, 1.75rem) 2rem`;
@@ -1538,7 +1563,12 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                   {tournament.matches
                     .filter(match => match.stage === 'playoff' && match.roundId === round.id)
-                    .map(match => renderScoreCard(match, tournament.pairs.map(pair => pair.id)))}
+                    .map((match, index) => (
+                      <div key={match.id} className="space-y-1">
+                        <p className="text-sm font-medium text-gray-600">{round.name} · Partido {index + 1}</p>
+                        {renderScoreCard(match, tournament.pairs.map(pair => pair.id))}
+                      </div>
+                    ))}
                 </div>
               </div>
             ))}

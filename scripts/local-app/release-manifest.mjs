@@ -42,7 +42,9 @@ export async function createReleaseManifest(directory, { version, publishedAt = 
   async function visit(folder, prefix = '') {
     for (const entry of await readdir(folder, { withFileTypes: true })) {
       const path = `${prefix}/${entry.name}`;
-      if (entry.isDirectory()) await visit(join(folder, entry.name), path);
+      // Installation guides are distributed on the website, never used by the app.
+      // Including every client's large screenshots made existing 30s updaters time out.
+      if (entry.isDirectory() && path !== '/TUTORIAL INSTALAR APP') await visit(join(folder, entry.name), path);
       else if (entry.isFile() && path !== `/${MANIFEST_NAME}` && validPublicPath(path)) {
         const data = await readFile(join(folder, entry.name));
         files.push({ path, size: data.length, sha256: digest(data) });

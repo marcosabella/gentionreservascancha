@@ -68,15 +68,16 @@ export function saleTicketHtml(sale: Sale, brand: TicketIssuer = issuer): string
   const date = sale.date.split('-').reverse().join('/');
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Ticket ${escape(reference)} - ${escape(brand.name)}</title><style>
-  @page{size:80mm auto;margin:0}*{box-sizing:border-box}body{margin:0;background:#eee;color:#000;font:12px Arial,sans-serif}
-  .toolbar{max-width:80mm;margin:16px auto;text-align:center}.toolbar button{padding:10px 16px;cursor:pointer}.toolbar p{font-size:12px}
-  .ticket{width:80mm;padding:4mm;background:white;margin:0 auto;overflow-wrap:anywhere}.center{text-align:center}
+  @page{size:auto;margin:0}*{box-sizing:border-box}body{margin:0;background:#eee;color:#000;font:11px Arial,sans-serif}
+  .toolbar{max-width:58mm;margin:16px auto;text-align:center}.toolbar button{padding:10px 16px;cursor:pointer}.toolbar p{font-size:12px}
+  /* Shift the printable content 2 mm left, keeping its width and extra clearance on the right. */
+  .ticket{width:58mm;padding:3mm 5mm 3mm 1mm;background:white;margin:0 auto;overflow-wrap:anywhere}.center{text-align:center}
   .logo{display:block;max-width:44mm;max-height:25mm;object-fit:contain;margin:0 auto 2mm}h1{font-size:18px;margin:2mm 0}h2{font-size:13px;margin:2mm 0}p{margin:1mm 0;line-height:1.4}
-  section{border-top:1px dashed #000;padding-top:2mm;margin-top:2mm}.row{display:flex;justify-content:space-between;gap:2mm;margin:1.5mm 0}.row strong{text-align:right}
-  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}th,td{padding:1.5mm 0;vertical-align:top;text-align:left}.quantity{width:14%}.price{width:43%}.number{text-align:right;white-space:nowrap;overflow-wrap:normal}.product-description{padding-bottom:0;font-weight:bold}tbody{break-inside:avoid}thead{border-bottom:1px solid #000}
-  .total{font-size:17px;border-top:1px solid #000;padding-top:2mm}.small{font-size:10px}.notes{white-space:pre-wrap}.person{margin-bottom:2mm;break-inside:avoid}footer{margin-top:4mm;text-align:center}
-  @media print{body{background:white}.toolbar{display:none}.ticket{margin:0;width:80mm}html,body{width:80mm}}
-  </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir / Guardar PDF</button><p>Rollo de 80 mm · Escala 100% · Sin encabezados ni pies del navegador</p></div>
+  section{border-top:1px dashed #000;padding-top:2mm;margin-top:2mm}.row{display:flex;justify-content:space-between;gap:2mm;margin:1.5mm 0}.row span{min-width:0}.row strong{text-align:right;flex-shrink:0;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}th,td{padding:1.5mm 0;vertical-align:top;text-align:left}.quantity{width:12%}.price{width:44%}.number{text-align:right;white-space:nowrap;overflow-wrap:normal}.product-description{padding-bottom:0;font-weight:bold}tbody{break-inside:avoid}thead{border-bottom:1px solid #000}
+  .total{font-size:14px;border-top:1px solid #000;padding-top:2mm}.small{font-size:10px}.notes{white-space:pre-wrap}.person{margin-bottom:2mm;break-inside:avoid}footer{margin-top:4mm;text-align:center}
+  @media print{body{background:white}.toolbar{display:none}.ticket{margin:0;width:58mm}html,body{width:58mm}}
+  </style></head><body><div class="toolbar"><button onclick="window.print()">Imprimir / Guardar PDF</button><p>Rollo de 58 mm · Escala 100% · Sin encabezados ni pies del navegador</p></div>
   <main class="ticket"><header class="center">
   ${brand.logo ? `<img class="logo" src="${escape(brand.logo)}" alt="${escape(brand.name)}">` : ''}
   ${brand.logo ? '' : `<h1>${escape(brand.name)}</h1>`}

@@ -18,7 +18,10 @@ async function release(version, directory) {
   await writeFile(join(directory, 'index.html'), `<html><head><script type="module" src="./assets/${version}.js"></script></head><body>${version}</body></html>`);
   await writeFile(join(directory, 'assets', `${version}.js`), `console.log('${PROJECT_ID}', '${version}');`);
   await writeFile(join(directory, 'logo con espacios.png'), Buffer.from([1, 2, 3]));
+  await mkdir(join(directory, 'TUTORIAL INSTALAR APP', 'OTRO CLIENTE'), { recursive: true });
+  await writeFile(join(directory, 'TUTORIAL INSTALAR APP', 'OTRO CLIENTE', 'instructivo.png'), Buffer.alloc(1024));
   const manifest = await createReleaseManifest(directory, { version });
+  assert(!manifest.files.some(file => file.path.startsWith('/TUTORIAL INSTALAR APP/')), 'Installation guides must not consume the installed updater download budget');
   const files = new Map(await Promise.all(manifest.files.map(async file => [file.path, await readFile(join(directory, file.path.slice(1)))])));
   releases.set(version, { manifest, files });
 }
@@ -75,6 +78,7 @@ try {
   assert.equal(result.ok, false); assert.equal(result.status.active.version, v2);
   assert.equal(await readFile(pointer, 'utf8'), saved, 'An incomplete update cannot switch the pointer');
   mode = 'redirect'; assert.equal((await invoke('apply', { version: v3 })).ok, false);
+  assert.match((await invoke('status')).status.lastError, /HTTP 302/, 'Report the actual HTTP failure without following an untrusted redirect');
   mode = 'normal';
   const attempts = await Promise.all([invoke('apply', { version: v3 }), invoke('apply', { version: v3 })]);
   assert(attempts.some(item => item.ok));

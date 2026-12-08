@@ -310,7 +310,7 @@ const SalesList: React.FC<SalesListProps> = ({
                     </button>
                     {(
                       <button type="button" onClick={() => printSaleTicket(sale)}
-                        title="Imprimir ticket (80 mm)" aria-label="Imprimir ticket (80 mm)"
+                        title="Imprimir ticket (58 mm)" aria-label="Imprimir ticket (58 mm)"
                         className="inline-flex items-center px-2 py-1 bg-gray-700 text-white rounded hover:bg-gray-800 transition-colors">
                         <Printer className="w-4 h-4" />
                       </button>

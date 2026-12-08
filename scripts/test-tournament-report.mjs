@@ -14,7 +14,7 @@ const zones=[{id:'z1',name:'Zona A',pairIds:['p0','p1','p2']},{id:'z2',name:'Zon
 const tournament={name:'Copa de diciembre - Categoría 6ª',pairs,zones,playoffRounds:[{id:'final',name:'Final',order:1,matchCount:1}],matches:[
   {id:'later',stage:'zone',zoneId:'z1',pair1Id:'p0',pair2Id:'p2',scheduledDate:'2026-12-05',scheduledTime:'17:00',sets:[]},
   {id:'first',stage:'zone',zoneId:'z1',pair1Id:'p0',pair2Id:'p1',scheduledDate:'2026-12-05',scheduledTime:'10:00',sets:[{pair1Games:6,pair2Games:4},{pair1Games:3,pair2Games:6},{pair1Games:7,pair2Games:6}],winnerPairId:'p0'},
-  {id:'finalMatch',stage:'playoff',roundId:'final',scheduledDate:'2026-12-06',scheduledTime:'19:00',sets:[]},
+  {id:'finalMatch',stage:'playoff',roundId:'final',pair1Label:'Ganador Semifinal 1',pair2Label:'Ganador Semifinal 2',scheduledDate:'2026-12-06',scheduledTime:'19:00',sets:[]},
   {id:'pending',stage:'zone',zoneId:'z2',pair1Id:'p3',pair2Id:'p4',sets:[]},
 ]};
 const original=JSON.stringify(tournament);
@@ -24,6 +24,8 @@ assert.equal(sections[0][0].rows.length,6);
 assert.equal(sections[2][0].rows.length,tournament.matches.length,'The chronological general schedule is retained alongside the zone schedules');
 assert.deepEqual(sections[2][0].rows.map(row=>row[1]),['10:00','17:00','19:00','A definir']);
 assert.equal(sections[2][0].rows[2][2],'Final');
+assert.equal(sections[2][0].rows[2][3],'Ganador Semifinal 1 vs. Ganador Semifinal 2');
+assert.equal(tournamentReportSections({...tournament,matches:[{...tournament.matches[2],pair1Label:'  ',pair2Label:undefined}]})[2][0].rows[0][3],'A definir vs. A definir','Blank or legacy references retain the existing fallback');
 const reordered=tournamentReportSections({...tournament,pairs:[...pairs].reverse()})[0][0].rows;
 assert.deepEqual(reordered.map(row=>row[1]),pairs.map(pair=>pair.player1Name),'Roster follows zone membership order rather than registration order, with unassigned pairs last');
 assert.deepEqual(reordered.map(row=>row[0]),['1','2','3','4','5','6'],'Roster numbering follows its displayed zone order');
@@ -59,6 +61,8 @@ for(const [brand,logo,slug] of [['R24 PADEL','logo-r24-padel-transparente.png','
   const image=`data:image/png;base64,${readFileSync(`public/${logo}`).toString('base64')}`;
   const doc=await tournamentReportPdf(tournament,options,image);
   assert.equal(doc.getNumberOfPages(),4,'Roster, zones and schedule each start on their own page');
+  assert(doc.internal.pages[3].join('\n').includes('(Ganador Semifinal 1 vs. Ganador Semifinal 2)'), 'General PDF schedule includes playoff references for both brands');
+  assert(doc.internal.pages[4].join('\n').includes('(Ganador Semifinal 1 vs. Ganador Semifinal 2)'), 'Grouped PDF schedule includes the same references');
   assert(doc.internal.pages[3].join('\n').includes('(Ezequiel Alaniz / Joan Leiva vs. Jorge Gomez / Juan Pablo Caliccio)'), 'Both pairs and vs. are drawn together on one line');
   assert(doc.internal.pages[3].join('\n').includes('(6-4 / 3-6 / 7-6)'), 'The complete three-set result is drawn on a single line');
   writeFileSync(`tmp/pdfs/tournament-${slug}.pdf`,Buffer.from(doc.output('arraybuffer')));

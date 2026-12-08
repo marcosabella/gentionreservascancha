@@ -283,6 +283,8 @@ export interface TournamentMatch {
   roundId?: string;
   pair1Id?: string;
   pair2Id?: string;
+  pair1Label?: string;
+  pair2Label?: string;
   scheduledDate?: string;
   scheduledTime?: string;
   sets: TournamentSetScore[];

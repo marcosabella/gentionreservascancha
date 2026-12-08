@@ -93,7 +93,7 @@ export default function LocalUpdateNotice() {
     try {
       const response = await fetch(updateEndpoint('apply'), {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Update-Token': status.token },
-        body: JSON.stringify({ version: status.latest.version }), signal: AbortSignal.timeout(45000),
+        body: JSON.stringify({ version: status.latest.version }), signal: AbortSignal.timeout(135000),
       });
       const value: unknown = await response.json();
       if (!isLocalStatus(value)) throw new Error('No se pudo comunicar con el actualizador local. Volvé a intentar.');

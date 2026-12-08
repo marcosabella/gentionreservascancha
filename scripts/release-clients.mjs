@@ -178,6 +178,15 @@ if(name==='padel-center') {
   if(!remote.ok)throw Error('Published local update manifest unavailable');
   const manifest=validateManifest(await remote.json()),expected=JSON.parse(readFileSync(join(outputDir,MANIFEST_NAME),'utf8'));
   if(JSON.stringify(manifest)!==JSON.stringify(expected))throw Error('Published local update differs from this release');
+  // Exercise the same sequential downloads and 30s budget as installed updaters.
+  // A reachable manifest alone does not prove that the client can install it.
+  const signal=AbortSignal.timeout(30000);
+  for(const file of manifest.files) {
+    const download=await fetch(new URL(file.path,url),{cache:'no-store',redirect:'error',signal});
+    if(!download.ok)throw Error(`Published update file unavailable: ${file.path} (HTTP ${download.status})`);
+    const data=Buffer.from(await download.arrayBuffer());
+    if(data.length!==file.size || createHash('sha256').update(data).digest('hex')!==file.sha256)throw Error(`Published update integrity failed: ${file.path}`);
+  }
   localUpdates=true;
 }
 const checks={url,project:client.project,html:response.status,javascript:asset.status,correctDatabase:true,currentBuild:true,cash:true,finalCashReceipts:true,playerCredit:true,bookingNotifications:true,bookingPush:true,playerAnnouncements:true,announcementPlayerSelection:true,announcementHistory:true,separateNotificationTabs:true,playerAppInstall:true,localUpdates,at:new Date().toISOString()};save('site-verification',checks);console.log(JSON.stringify(checks));

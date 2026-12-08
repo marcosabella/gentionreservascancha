@@ -147,7 +147,8 @@ final class PadelLocalUpdater
         $latest = null;
         try { if (isset($this->feed['latest'])) $latest = $this->summary($this->validate($this->feed['latest'])); } catch (Throwable $error) { /* Ignore invalid metadata. */ }
         $phase = $this->feed['phase'] ?? 'idle';
-        if (in_array($phase, ['checking','downloading'], true) && time() - ($this->feed['changedAt'] ?? 0) > $this->timeout + 10) $phase = 'error';
+        $phaseTimeout = $phase === 'downloading' ? max(120, $this->timeout) : $this->timeout;
+        if (in_array($phase, ['checking','downloading'], true) && time() - ($this->feed['changedAt'] ?? 0) > $phaseTimeout + 10) $phase = 'error';
         return ['protocol'=>1, 'app'=>'padel-center', 'active'=>$this->summary($this->active['manifest']), 'latest'=>$latest,
             'phase'=>$phase, 'lastError'=>$this->feed['lastError'] ?? null, 'updatedAt'=>$this->updatedAt, 'token'=>$this->token];
     }
@@ -166,8 +167,17 @@ final class PadelLocalUpdater
                 if (strlen($data) + strlen($chunk) > $maximum) return 0;
                 $data .= $chunk; return strlen($chunk);
             }]);
-        $ok = curl_exec($handle); $code = curl_getinfo($handle, CURLINFO_HTTP_CODE); curl_close($handle);
-        if (!$ok || $code !== 200 || microtime(true) > $deadline) throw new RuntimeException('No se pudo descargar la actualización completa. Se conserva la versión actual.');
+        $ok = curl_exec($handle); $code = curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($handle); $curlCode = curl_errno($handle); curl_close($handle);
+        if (!$ok || $code !== 200 || microtime(true) > $deadline) {
+            error_log('Padel Center download: ' . $path . ' HTTP ' . $code . ' cURL ' . $curlCode . ': ' . $curlError);
+            $detail = $curlCode === CURLE_OPERATION_TIMEDOUT || microtime(true) > $deadline
+                ? 'Se agotó el tiempo de descarga. Revisá la conexión y volvé a intentar.'
+                : ($curlCode === 60 // CURLE_PEER_FAILED_VERIFICATION (not named in older PHP builds).
+                    ? 'No se pudo verificar el certificado HTTPS. Revisá los certificados de PHP/XAMPP y la fecha del equipo.'
+                    : 'No se pudo descargar ' . $path . ' (HTTP ' . $code . ', cURL ' . $curlCode . '). Volvé a buscar actualizaciones.');
+            throw new RuntimeException($detail . ' Se conserva la versión actual.');
+        }
         return $data;
     }
     private function download(array $manifest, float $deadline): void
@@ -207,7 +217,9 @@ final class PadelLocalUpdater
         try {
             $this->restore();
             try { $this->feed = $this->readJson($this->storage . '/feed.json'); } catch (Throwable $ignored) { $this->feed = []; }
-            $deadline = microtime(true) + $this->timeout;
+            $operationTimeout = $expected !== null ? max(120, $this->timeout) : $this->timeout;
+            if ($expected !== null) @set_time_limit($operationTimeout + 10);
+            $deadline = microtime(true) + $operationTimeout;
             if ($expected === null && ($force || time() - ($this->feed['checkedAt'] ?? 0) >= $this->interval)) {
                 $this->phase('checking');
                 $this->feed['latest'] = $this->validate(json_decode($this->fetch('local-update.json?check=' . time(), 1024 * 1024, $deadline), true, 512, JSON_THROW_ON_ERROR));

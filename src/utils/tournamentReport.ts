@@ -1,4 +1,5 @@
 import type { Tournament, TournamentMatch } from '../types';
+import { tournamentMatchSideName } from './tournamentMatch';
 import { drawPdfReportPage, pdfReportLayout, type ReportHeader } from './pdfReport';
 import { loadReportLogo, printPriceReportBlob, type PriceReportOptions } from './productPriceReport';
 
@@ -50,7 +51,7 @@ export function tournamentReportSections(tournament: TournamentReportData): Tour
     || (a.scheduledTime || '99:99').localeCompare(b.scheduledTime || '99:99'));
   const scheduleGroup=(group: string, games: TournamentMatch[]): TournamentReportSection=>({
     title:'Horarios por zona',group,columns:['Fecha','Hora','Partido','Resultado'],widths:[22,14,110,34],
-    rows:games.map(match=>[date(match.scheduledDate),match.scheduledTime?.slice(0,5) || 'A definir',`${names(match.pair1Id)} vs. ${names(match.pair2Id)}`.replace(/\s+/g,' ').trim(),score(match)]),
+    rows:games.map(match=>[date(match.scheduledDate),match.scheduledTime?.slice(0,5) || 'A definir',`${tournamentMatchSideName(match,1,names)} vs. ${tournamentMatchSideName(match,2,names)}`.replace(/\s+/g,' ').trim(),score(match)]),
   });
   const schedule=tournament.zones.map(zone=>scheduleGroup(zone.name,matches.filter(match=>match.stage==='zone' && match.zoneId===zone.id)));
   const unassignedMatches=matches.filter(match=>match.stage==='zone' && !tournament.zones.some(zone=>zone.id===match.zoneId));
