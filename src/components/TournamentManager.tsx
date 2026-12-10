@@ -1,4 +1,5 @@
 import PlayerEditForm from './PlayerEditForm';
+import TournamentAgenda from './TournamentAgenda';
 import { tournamentRegistrationPreview } from '../utils/tournamentRegistration';
 import { formatCurrency } from '../utils/timeSlots';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1022,7 +1023,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             <select
               value={selectedId}
               onChange={(event) => selectTournament(event.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2"
+              className="h-10 shrink-0 rounded-lg border border-gray-300 px-3 py-0 text-base leading-normal"
             >
               <option value="new">Nuevo torneo</option>
               {tournaments.map(item => (
@@ -1031,7 +1032,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             </select>
             <button
               onClick={() => void persistDraft(draft)}
-              className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent bg-green-600 px-4 py-0 text-base font-normal leading-normal text-white hover:bg-green-700"
             >
               <Save className="w-4 h-4" />
               Guardar
@@ -1039,15 +1040,17 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             {draft.id && canDelete && (
               <ActionButton permission="tournaments.delete"
                 onClick={() => onDelete(draft.id!)}
-                className="flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent bg-red-600 px-4 py-0 text-base font-normal leading-normal text-white hover:bg-red-700"
               >
                 <Trash2 className="w-4 h-4" />
                 Eliminar
               </ActionButton>
             )}
+            <TournamentAgenda tournaments={tournaments} />
           </div>
         )}
         {!isAdmin && canDelete && playerTournament && <ActionButton permission="tournaments.delete" onClick={() => onDelete(playerTournament.id)} className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700">Eliminar torneo</ActionButton>}
+        {!isAdmin && isEmployee && <TournamentAgenda tournaments={tournaments} />}
         {!isAdmin && activeTournaments.length > 1 && (
           <div>
             <label htmlFor="active-tournament" className="block text-sm font-medium text-gray-700 mb-1">

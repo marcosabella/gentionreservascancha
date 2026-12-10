@@ -14,7 +14,7 @@ const output=await build({
   entryPoints:['src/components/TournamentManager.tsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',
   external:['react','react/jsx-runtime'],define:{'import.meta.env':'{}'},
   plugins:[{name:'mock-report-export',setup(builder){
-    builder.onResolve({filter:/\/tournamentReport$/},()=>({path:'report',namespace:'mock'}));
+    builder.onResolve({filter:/\/tournamentReport$/},args=>args.importer.endsWith('TournamentManager.tsx') ? {path:'report',namespace:'mock'} : undefined);
     builder.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:`
       export const tournamentReportChoices=[{id:'roster',label:'Nómina de inscriptos'},{id:'zones',label:'Zonas'},{id:'schedule',label:'Horarios generales'},{id:'scheduleByZone',label:'Horarios por zona'}];
       export async function exportTournamentReport(tournament,options,print){globalThis.reportCalls.push({tournament,options,print});}

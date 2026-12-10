@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const compiled = buildSync({
   stdin: { contents: "export {default as Manager} from './src/components/TournamentManager';", resolveDir: process.cwd(), loader: 'tsx' },
-  bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react-dom', 'lucide-react'],
+  bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react-dom', 'lucide-react'], define: {'import.meta.env':'{}'},
 });
 const module = { exports: {} };
 runInNewContext(compiled.outputFiles[0].text, { module, exports: module.exports, require: createRequire(import.meta.url) });

@@ -7,6 +7,25 @@ export interface ReportHeader {
   date?: Date;
 }
 
+// Fit short schedule fields to their contents and give the remaining space to the match.
+export function compactScheduleWidths(doc: jsPDF, columns: string[], rows: string[][], widths: number[], fontSize: number, padding: number) {
+  const result = [...widths];
+  const limits: Record<string, [number, number]> = {'Fecha':[19,22],'Hora':[12,15],'Zona / ronda':[20,28]};
+  for (const [index,column] of columns.entries()) {
+    const limit = limits[column];
+    if (!limit) continue;
+    doc.setFontSize(fontSize);
+    doc.setFont('helvetica','bold');
+    let measured = doc.getTextWidth(column);
+    doc.setFont('helvetica','normal');
+    for (const row of rows) measured = Math.max(measured,doc.getTextWidth(row[index] || ''));
+    result[index] = Math.min(limit[1],Math.max(limit[0],measured+padding));
+  }
+  const matchIndex = columns.indexOf('Partido');
+  if (matchIndex>=0) result[matchIndex] += widths.reduce((a,b)=>a+b,0)-result.reduce((a,b)=>a+b,0);
+  return result;
+}
+
 export function pdfReportLayout(doc: jsPDF, header: ReportHeader, logoData?: string) {
   const textX = logoData ? 112 : 15;
   doc.setFont('helvetica', 'normal');

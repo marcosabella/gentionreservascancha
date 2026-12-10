@@ -1,6 +1,6 @@
 import type { Tournament, TournamentMatch } from '../types';
 import { tournamentMatchSideName } from './tournamentMatch';
-import { drawPdfReportPage, pdfReportLayout, type ReportHeader } from './pdfReport';
+import { compactScheduleWidths, drawPdfReportPage, pdfReportLayout, type ReportHeader } from './pdfReport';
 import { loadReportLogo, printPriceReportBlob, type PriceReportOptions } from './productPriceReport';
 
 export type TournamentReportData = Pick<Tournament,'name'|'pairs'|'zones'|'playoffRounds'|'matches'>;
@@ -89,24 +89,25 @@ export async function tournamentReportPdf(tournament: TournamentReportData, opti
     let y=tableTop;
     for(const group of section) {
       if(y>247) {doc.addPage();y=tableTop;}
+      const widths = sectionIndex>=2 ? compactScheduleWidths(doc,group.columns,group.rows,group.widths,9.5,3) : group.widths;
       const heading=group.group ? [[{content:group.group,colSpan:group.columns.length,styles:{fillColor:[22,112,74] as [number,number,number],textColor:255,fontSize:12}}],group.columns] : [group.columns];
       autoTable(doc,{
         startY:y,margin:{top:tableTop,bottom:18,left:15,right:15},
         head:heading,body:group.rows.length ? group.rows : [[{content:sectionIndex===0 ? 'No hay parejas inscriptas.' : sectionIndex===1 ? 'No hay parejas asignadas a esta zona.' : 'No hay partidos cargados.',colSpan:group.columns.length}]],
         theme:'plain',styles:{font:'helvetica',fontSize:sectionIndex>=2 ? 9.5 : 10,cellPadding:sectionIndex>=2 ? {top:3,right:1.5,bottom:3,left:1.5} : 3,lineWidth:0,textColor:[24,37,36],overflow:'linebreak'},
         headStyles:{fillColor:[241,245,243],textColor:[24,37,36]},
-        columnStyles:Object.fromEntries(group.widths.map((width,index)=>[index,{cellWidth:width}])),
+        columnStyles:Object.fromEntries(widths.map((width,index)=>[index,{cellWidth:width}])),
         // Keep a zone or its schedule together if it fits on a fresh page.
         // Oversized groups may continue without adding a blank page.
         pageBreak:sectionIndex>0 && y>tableTop ? 'avoid' : 'auto',
         rowPageBreak:'avoid',showHead:'everyPage',
         didParseCell:data=>{
-          if(sectionIndex>=2 && data.section==='body' && ['Partido','Resultado'].includes(group.columns[data.column.index])) {
+          if(sectionIndex>=2 && data.section==='body' && ['Fecha','Hora','Zona / ronda','Partido','Resultado'].includes(group.columns[data.column.index])) {
             const text=data.cell.text.join(' ');
             const fontSize=data.cell.styles.fontSize;
             doc.setFont('helvetica','normal');doc.setFontSize(fontSize);
             const width=doc.getTextWidth(text);
-            const available=group.widths[data.column.index]-3;
+            const available=widths[data.column.index]-3;
             data.cell.styles.fontSize=width>available ? fontSize*available/width : fontSize;
             data.cell.styles.overflow='visible';
             data.cell.text=[text];
