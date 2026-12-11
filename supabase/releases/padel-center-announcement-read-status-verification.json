@@ -1,0 +1,57 @@
+{
+  "project": "zcixnnzxxkylotbjudhk",
+  "before": {
+    "announcements": 9,
+    "digest": null,
+    "history_rows": 14,
+    "migration": null,
+    "player_column": false,
+    "read_receipts": 10,
+    "recent": [
+      {
+        "created_at": "2026-12-11T00:02:33.878197+00:00",
+        "title": "Comenzo el partido!!!"
+      },
+      {
+        "created_at": "2026-12-10T23:28:12.03025+00:00",
+        "title": "LLego el dia!"
+      },
+      {
+        "created_at": "2026-10-24T23:54:51.334166+00:00",
+        "title": "esta noche pollo asado"
+      }
+    ]
+  },
+  "after": {
+    "announcements": 9,
+    "digest": "10203db0880cf494edbabe0c4eef4aed",
+    "history_rows": 14,
+    "migration": "announcement_delivery_read_status",
+    "player_column": true,
+    "read_receipts": 10,
+    "recent": [
+      {
+        "created_at": "2026-12-11T00:02:33.878197+00:00",
+        "title": "Comenzo el partido!!!"
+      },
+      {
+        "created_at": "2026-12-10T23:28:12.03025+00:00",
+        "title": "LLego el dia!"
+      },
+      {
+        "created_at": "2026-10-24T23:54:51.334166+00:00",
+        "title": "esta noche pollo asado"
+      }
+    ]
+  },
+  "checks": {
+    "anonymous_execute": false,
+    "authenticated_execute": true,
+    "direct_capture": false,
+    "history_rls": true,
+    "history_trigger": 1,
+    "linked_history": 6,
+    "read_status_enabled": true
+  },
+  "at": "2026-12-11T10:46:07.321Z"
+}

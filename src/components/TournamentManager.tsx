@@ -1,6 +1,6 @@
 import PlayerEditForm from './PlayerEditForm';
 import TournamentAgenda from './TournamentAgenda';
-import { tournamentRegistrationPreview } from '../utils/tournamentRegistration';
+import { tournamentRegistrationBalances, tournamentRegistrationPreview } from '../utils/tournamentRegistration';
 import { formatCurrency } from '../utils/timeSlots';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../config/AccessContext';
@@ -10,6 +10,8 @@ import { exportTournamentReport, tournamentReportChoices, type TournamentReportS
 import { tournamentMatchSideName } from '../utils/tournamentMatch';
 import {
   PlayerProfile,
+  CurrentAccountEntry,
+  Sale,
   Tournament,
   TournamentMatch,
   TournamentPair,
@@ -21,6 +23,8 @@ import {
 interface TournamentManagerProps {
   tournaments: Tournament[];
   players: PlayerProfile[];
+  currentAccountEntries?: CurrentAccountEntry[];
+  sales?: Sale[];
   isAdmin: boolean;
   canDelete?: boolean;
   isEmployee?: boolean;
@@ -28,6 +32,7 @@ interface TournamentManagerProps {
   onSave: (tournament: Omit<Tournament, 'id' | 'createdAt'> & { id?: string }) => Promise<Tournament | undefined>;
   onCreatePlayer?: (player: Omit<PlayerProfile, 'id' | 'createdAt' | 'totalBookings' | 'lastBooking'> & { id?: string }) => Promise<PlayerProfile>;
   onGenerateRegistrations?: (tournament: Tournament) => Promise<{ count: number; tournament: Tournament }>;
+  onViewRegistrationSale?: (sale: Sale) => void;
   onDelete: (tournamentId: string) => void;
 }
 
@@ -65,6 +70,8 @@ type PairSearchTarget = 'player1' | 'player2' | 'complete' | 'editPlayer1' | 'ed
 const TournamentManager: React.FC<TournamentManagerProps> = ({
   tournaments,
   players: registeredPlayers,
+  currentAccountEntries = [],
+  sales = [],
   isAdmin,
   canDelete = true,
   isEmployee = false,
@@ -72,6 +79,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   onSave,
   onCreatePlayer,
   onGenerateRegistrations,
+  onViewRegistrationSale,
   onDelete
 }) => {
   const [createdPlayers, setCreatedPlayers] = useState<PlayerProfile[]>([]);
@@ -85,6 +93,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const savingRef = useRef(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [showRegistrationReview, setShowRegistrationReview] = useState(false);
+  const [showGeneratedRegistrations, setShowGeneratedRegistrations] = useState(false);
   const persistDraft = async (next: typeof draft) => {
     if (savingRef.current) return false;
     savingRef.current = true;
@@ -132,6 +141,8 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const bracketMatchRefs = useRef(new Map<string, HTMLDivElement>());
   const [bracketConnections, setBracketConnections] = useState<string[]>([]);
   const registrationPreview = tournamentRegistrationPreview(draft, players);
+  const registrationBalances = useMemo(() => tournamentRegistrationBalances(currentAccountEntries), [currentAccountEntries]);
+  const hasRegistrations = Boolean(draft.registrations?.length);
   const generateRegistrations = async () => {
     if (savingRef.current || !registrationBillingAvailable || !onGenerateRegistrations || !registrationPreview.validFee || registrationPreview.blocked.length || !registrationPreview.pending.length) return;
     savingRef.current = true;
@@ -145,6 +156,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       const result = await onGenerateRegistrations(saved);
       setDraft(result.tournament);
       setShowRegistrationReview(false);
+      setShowGeneratedRegistrations(true);
       setSaveMessage(result.count > 0 ? `${result.count} inscripciones generadas en Ventas y Cuenta Corriente.` : 'Las inscripciones ya estaban generadas. No se duplicaron cargos.');
     } catch (error) {
       setSaveMessage(error && typeof error === 'object' && 'message' in error ? String(error.message) : 'No se pudieron generar las inscripciones.');
@@ -246,6 +258,7 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
 
   const selectTournament = (id: string) => {
     setShowRegistrationReview(false);
+    setShowGeneratedRegistrations(false);
     setSaveMessage('');
     setSelectedId(id);
     const tournament = tournaments.find(item => item.id === id);
@@ -1099,26 +1112,17 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             />
             <span className="font-medium text-gray-800">Torneo activo</span>
           </label>
-          {isAdmin && registrationBillingAvailable && onGenerateRegistrations && <button type="button" onClick={() => { setSaveMessage(''); setShowRegistrationReview(true); }}
-            disabled={!registrationPreview.validFee || !registrationPreview.pending.length}
-            className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-            Generar inscripciones
+          {isAdmin && (hasRegistrations || (registrationBillingAvailable && onGenerateRegistrations)) && <button type="button" onClick={() => { setSaveMessage(''); if (hasRegistrations) setShowGeneratedRegistrations(true); else setShowRegistrationReview(true); }}
+            disabled={!hasRegistrations && (!registrationPreview.validFee || !registrationPreview.pending.length)}
+            className={`inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg px-4 py-2 font-medium text-white disabled:opacity-50 ${hasRegistrations ? 'bg-green-600 hover:bg-green-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
+            {hasRegistrations ? 'Inscripciones generadas' : 'Generar inscripciones'}
           </button>}
           <button type="button" onClick={()=>{setReportError('');setShowReportOptions(true);}} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"><Printer className="h-4 w-4" />Imprimir / PDF</button>
         </div>
 
       {isAdmin && <section className="space-y-4" aria-label="Inscripciones del torneo">
-        <p className="text-sm text-gray-600">Agregar o cambiar jugadores no genera cargos. Cuando confirmes la lista, generá una venta en cuenta corriente por jugador. Los cobros se registran desde Cuenta Corriente, como siempre.</p>
         <p className="text-sm text-gray-700">{registrationPreview.pending.length} por generar · {registrationPreview.alreadyGenerated} ya generadas en la lista actual · Total a generar: <strong>{formatCurrency(registrationPreview.total)}</strong></p>
         {!registrationBillingAvailable ? <p className="text-sm text-amber-800">La generación de inscripciones todavía no está habilitada en la base conectada. Podés seguir gestionando los jugadores y las parejas.</p> : !onGenerateRegistrations && <p className="text-sm text-amber-800">Necesitás permiso para registrar ventas para generar las inscripciones.</p>}
-        {(draft.registrations?.length || 0) > 0 && <>
-          <p className="text-sm text-amber-800">Cambiar parejas, quitar jugadores o modificar el precio no modifica las ventas ya generadas. Una venta eliminada no se vuelve a generar automáticamente.</p>
-          <div className="max-h-56 overflow-auto rounded-lg border border-gray-200">
-            <table className="w-full text-sm"><thead className="bg-gray-50"><tr><th className="p-3 text-left">Jugador</th><th className="p-3 text-right">Inscripción generada</th><th className="p-3 text-left">Venta</th></tr></thead>
-              <tbody>{draft.registrations!.map(item => <tr key={item.playerId} className="border-t border-gray-100"><td className="p-3">{item.playerName}</td><td className="p-3 text-right whitespace-nowrap">{formatCurrency(item.amount)}</td><td className="p-3">{item.saleId ? 'Generada en cuenta corriente' : 'Venta eliminada'}</td></tr>)}</tbody>
-            </table>
-          </div>
-        </>}
       </section>}
       </div>
 
@@ -1622,6 +1626,38 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
       </section>
       )}
 
+      {showGeneratedRegistrations && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowGeneratedRegistrations(false)} onKeyDown={event => { if (event.key === 'Escape') setShowGeneratedRegistrations(false); }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="generated-registrations-title" className="max-h-[85dvh] w-full max-w-3xl overflow-auto rounded-xl bg-white p-6 shadow-2xl space-y-4" onClick={event => event.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3">
+            <h3 id="generated-registrations-title" className="text-xl font-bold text-gray-900">Inscripciones generadas — {draft.name}</h3>
+            <button type="button" autoFocus aria-label="Cerrar inscripciones generadas" onClick={() => setShowGeneratedRegistrations(false)} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100"><X className="h-6 w-6" /></button>
+          </div>
+          <p className="text-sm text-gray-600">Estado calculado con los movimientos de Cuenta Corriente. Los pagos se aplican primero a las deudas más antiguas.</p>
+          <div className="overflow-x-auto rounded-lg border border-gray-200">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50"><tr><th className="p-3 text-left">Jugador</th><th className="p-3 text-right">Inscripción generada</th><th className="p-3 text-left">Estado de cobro</th>{onViewRegistrationSale && <th className="p-3 text-left">Acción</th>}</tr></thead>
+              <tbody>{(draft.registrations || []).map(item => {
+                const sale = sales.find(sale => sale.id === item.saleId);
+                const deleted = !item.saleId || !sale;
+                const balance = item.saleId ? registrationBalances.get(`${item.playerId}:${item.saleId}`) : undefined;
+                const paid = !deleted && (balance === 0 || (balance === undefined && sale.paymentMethod !== 'current_account' && !sale.distribution));
+                return <tr key={item.playerId} className="border-t border-gray-100">
+                  <td className="p-3">{item.playerName}</td>
+                  <td className="p-3 text-right whitespace-nowrap">{formatCurrency(item.amount)}</td>
+                  <td className="p-3"><span className={`inline-flex rounded-full px-3 py-1 font-medium ${deleted || balance === undefined && !paid ? 'bg-gray-100 text-gray-700' : paid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                    {deleted ? 'Venta eliminada' : paid ? 'Inscripción pagada' : balance === undefined ? 'Sin movimiento en cuenta corriente' : 'Inscripción pendiente de cobro'}
+                  </span></td>
+                  {onViewRegistrationSale && <td className="p-3">{sale && <button type="button" onClick={() => { setShowGeneratedRegistrations(false); onViewRegistrationSale(sale); }} className="whitespace-nowrap rounded-lg border border-blue-200 px-3 py-2 font-medium text-blue-700 hover:bg-blue-50">Ver venta</button>}</td>}
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
+            {registrationPreview.pending.length > 0 && registrationBillingAvailable && onGenerateRegistrations && <button type="button" disabled={!registrationPreview.validFee || saving} onClick={() => { setShowGeneratedRegistrations(false); setShowRegistrationReview(true); }} className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">Generar pendientes ({registrationPreview.pending.length})</button>}
+            <button type="button" onClick={() => setShowGeneratedRegistrations(false)} className="rounded-lg border border-gray-300 px-4 py-2">Cerrar</button>
+          </div>
+        </div>
+      </div>}
       {showRegistrationReview && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
         <div role="dialog" aria-modal="true" aria-labelledby="registration-review-title" className="max-h-[85dvh] w-full max-w-xl overflow-auto rounded-xl bg-white p-6 shadow-2xl space-y-4">
           <h3 id="registration-review-title" className="text-xl font-bold text-gray-900">Generar inscripciones — {draft.name}</h3>

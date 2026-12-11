@@ -9,9 +9,10 @@ import { formatCurrency, formatDate } from '../utils/timeSlots';
 interface SaleDetailModalProps {
   sale: Sale;
   onClose: () => void;
+  onRegisterPayment?: () => void;
 }
 
-const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose }) => {
+const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose, onRegisterPayment }) => {
   const getPaymentMethodLabel = (method: string) => {
     switch (method) {
       case 'cash': return 'Efectivo';
@@ -318,6 +319,7 @@ const SaleDetailModal: React.FC<SaleDetailModalProps> = ({ sale, onClose }) => {
             <Printer className="w-5 h-5" /> Imprimir ticket (58 mm)
           </button>}
           {/* Close Button */}
+          {onRegisterPayment && <button type="button" onClick={onRegisterPayment} className="mt-4 w-full rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700">Registrar pago en Cuenta Corriente</button>}
           <div className="mt-6">
             <button
               onClick={onClose}

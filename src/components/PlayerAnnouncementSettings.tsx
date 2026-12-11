@@ -3,6 +3,7 @@ import { Search, Send, Trash2, Users } from 'lucide-react';
 import { playerAnnouncementsService, type AnnouncementPlayer } from '../services/playerAnnouncementsService';
 import AnnouncementPlayerSearch from './AnnouncementPlayerSearch';
 import AnnouncementEditor from './AnnouncementEditor';
+import AnnouncementTitleInput from './AnnouncementTitleInput';
 
 export default function PlayerAnnouncementSettings({ onSent }: { onSent?: () => void } = {}) {
   const [players, setPlayers] = useState<AnnouncementPlayer[]>([]);
@@ -28,7 +29,6 @@ export default function PlayerAnnouncementSettings({ onSent }: { onSent?: () => 
   }, [retry]);
   const matches = players.filter(player => selectedIds.includes(player.id));
   const addPlayers = (ids: string[]) => setSelectedIds(previous => [...new Set([...previous, ...ids])]);
-  const fieldClass = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2';
   return <section className="mt-6 border-t border-gray-200 pt-5">
     <h3 className="font-semibold text-gray-900">Enviar notificaciones a jugadores</h3>
     <p className="mt-1 text-sm text-gray-600">Agregá los destinatarios a la grilla. El mensaje queda en la bandeja de quienes tienen cuenta activa y también se envía por push a los dispositivos habilitados.</p>
@@ -59,7 +59,7 @@ export default function PlayerAnnouncementSettings({ onSent }: { onSent?: () => 
           </table>
         </div>
         <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900" role="status">{matches.length} jugador(es) destinatario(s) · {matches.reduce((sum, player) => sum + player.push_devices, 0)} dispositivo(s) con push activo.<p className="mt-1">El envío incluye únicamente los jugadores de la grilla. En el buscador podés filtrar por categoría y género.</p></div>
-        <label className="block text-sm font-medium">Título<input required maxLength={100} value={title} onChange={e => setTitle(e.target.value)} className={fieldClass} /></label>
+        <AnnouncementTitleInput value={title} onChange={setTitle} />
         <AnnouncementEditor value={body} onChange={setBody} />
         <button disabled={!matches.length || !title.trim() || !body.trim()} type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"><Send className="h-4 w-4" />{sending ? 'Enviando…' : `Enviar a ${matches.length} jugador(es)`}</button>
       </fieldset>

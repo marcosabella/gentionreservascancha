@@ -10,6 +10,7 @@ export interface AnnouncementHistory {
 export interface AnnouncementDelivery {
   id: string; player_name: string; state: 'queued' | 'sending' | 'sent' | 'failed'; attempts: number;
   last_status: number | null; next_attempt_at: string | null; created_at: string; finished_at: string | null;
+  read_at?: string | null; reader_tracked?: boolean;
 }
 export const playerAnnouncementsService = {
   async history(before: AnnouncementHistory | null = null): Promise<AnnouncementHistory[]> {

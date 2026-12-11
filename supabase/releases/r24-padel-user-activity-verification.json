@@ -1,0 +1,32 @@
+{
+  "client": "r24-padel",
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "activity_column": false,
+    "activity_rpc": null,
+    "digest": null,
+    "migration": null,
+    "profiles": 1,
+    "profiles_with_login": 1
+  },
+  "after": {
+    "activity_column": true,
+    "activity_rpc": "record_user_activity()",
+    "digest": "cb70c82c5002c83f0feab81ac522acd9",
+    "migration": "user_last_activity",
+    "profiles": 1,
+    "profiles_with_login": 1
+  },
+  "checks": {
+    "anonymous_execute": false,
+    "authenticated_execute": true,
+    "direct_activity_update": false,
+    "profiles_rls": true,
+    "profiles_with_activity": 0,
+    "rpc_parameters": 0,
+    "secured_rpc": true
+  },
+  "at": "2026-12-11T11:35:31.069Z",
+  "interfacePublished": false,
+  "functionsDeployed": false
+}

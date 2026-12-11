@@ -9,6 +9,11 @@ export function announcementStatus(item: AnnouncementHistory): string {
 }
 export const deliveryStatus = { queued: 'En cola', sending: 'Procesando', sent: 'Enviado', failed: 'Error de envío' };
 
+export function deliveryReadStatus(item: Pick<AnnouncementDelivery, 'read_at' | 'reader_tracked'>): string {
+  if (item.read_at) return 'Leído';
+  return item.reader_tracked ? 'No leído' : 'Sin datos';
+}
+
 export function deliveryDescription(item: AnnouncementDelivery): string {
   if (item.state === 'sent') return 'Aceptado por el servicio push.';
   if (item.state === 'sending') return 'El servicio está procesando el envío.';

@@ -17,6 +17,7 @@ type UserProfileRow = {
   is_active: boolean;
   created_at: string;
   last_login: string | null;
+  last_active_at?: string | null;
 };
 
 type AuthUserMetadata = {
@@ -64,10 +65,17 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from('user_profiles')
-      .select('id, username, role, player_id, is_active, created_at, last_login, permissions, court_ids')
+      .select('id, username, role, player_id, is_active, created_at, last_login, last_active_at, permissions, court_ids')
       .order('created_at', { ascending: false });
+
+    if (error?.code === '42703' && error.message.includes('last_active_at')) {
+      const legacy = await supabaseAdmin.from('user_profiles')
+        .select('id, username, role, player_id, is_active, created_at, last_login, permissions, court_ids')
+        .order('created_at', { ascending: false });
+      data = legacy.data; error = legacy.error;
+    }
 
     if (error) {
       console.error('Error fetching users:', error);
@@ -98,7 +106,8 @@ Deno.serve(async (req: Request) => {
         playerId: profile.player_id,
         isActive: profile.is_active,
         createdAt: profile.created_at,
-        lastLogin: profile.last_login || authUser?.last_sign_in_at || null
+        lastLogin: profile.last_login || authUser?.last_sign_in_at || null,
+        lastActiveAt: profile.last_active_at ?? null
       };
     });
 

@@ -1,0 +1,31 @@
+{
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "announcements": 0,
+    "digest": null,
+    "history_rows": 0,
+    "migration": null,
+    "player_column": false,
+    "read_receipts": 0,
+    "recent": null
+  },
+  "after": {
+    "announcements": 0,
+    "digest": "10203db0880cf494edbabe0c4eef4aed",
+    "history_rows": 0,
+    "migration": "announcement_delivery_read_status",
+    "player_column": true,
+    "read_receipts": 0,
+    "recent": null
+  },
+  "checks": {
+    "anonymous_execute": false,
+    "authenticated_execute": true,
+    "direct_capture": false,
+    "history_rls": true,
+    "history_trigger": 1,
+    "linked_history": 0,
+    "read_status_enabled": true
+  },
+  "at": "2026-12-11T10:47:24.608Z"
+}

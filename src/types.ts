@@ -325,6 +325,7 @@ export interface AppUser {
   isActive: boolean;
   createdAt: string;
   lastLogin?: string;
+  lastActiveAt?: string | null;
 }
 
 export interface AuthUser {

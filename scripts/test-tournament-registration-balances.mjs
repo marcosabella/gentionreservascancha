@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import { buildSync } from 'esbuild';
+
+const compiled = buildSync({ entryPoints: ['src/utils/tournamentRegistration.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+const { tournamentRegistrationBalances: balances } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
+const entry = (id, playerId, type, amount, date, relatedSaleId) => ({ id, playerId, type, amount, date, time: '12:00', createdAt: `${date}T12:00:00Z`, relatedSaleId });
+const oldDebt = entry('old', 'p1', 'debit', 100, '2026-12-01', 'old-sale');
+const registration = entry('reg', 'p1', 'debit', 35000, '2026-12-02', 'registration');
+const otherPlayer = entry('other', 'p2', 'debit', 35000, '2026-12-02', 'other-registration');
+const payment = entry('payment', 'p1', 'credit', 10000, '2026-12-03');
+assert.equal(balances([registration]).get('p1:registration'), 35000);
+const partial = balances([payment, registration, otherPlayer, oldDebt]);
+assert.equal(partial.get('p1:registration'), 25100, 'Old debts consume general payments first');
+assert.equal(partial.get('p2:other-registration'), 35000, 'Payments are isolated by player');
+const fullPayment = { ...payment, amount: 35100 };
+assert.equal(balances([registration, oldDebt, fullPayment]).get('p1:registration'), 0);
+assert.equal(balances([registration, oldDebt]).get('p1:registration'), 35000, 'Deleting payment restores pending status');
+assert.equal(balances([oldDebt, fullPayment]).get('p1:registration'), undefined, 'Deleted sale debit is not marked paid');
+assert.equal(balances([registration, { ...fullPayment, date: '2026-11-30', amount: 40000 }]).get('p1:registration'), 0, 'Existing credit covers registration');
+assert.equal(balances([entry('d', 'p1', 'debit', 0.3, '2026-12-01', 'decimal'), entry('c', 'p1', 'credit', 0.1 + 0.2, '2026-12-02')]).get('p1:decimal'), 0);
+console.log('PASS: unpaid, partial, full, deleted payment/debit, previous credit, oldest debt and cent precision.');

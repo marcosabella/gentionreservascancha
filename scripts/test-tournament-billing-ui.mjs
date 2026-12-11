@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { buildSync } from 'esbuild';
@@ -6,12 +8,12 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const compiled = buildSync({
-  stdin: { contents: "export {default as Manager} from './src/components/TournamentManager';", resolveDir: process.cwd(), loader: 'tsx' },
+  stdin: { contents: "export {default as Manager} from './src/components/TournamentManager'; export {default as SaleDetail} from './src/components/SaleDetailModal';", resolveDir: process.cwd(), loader: 'tsx' },
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react-dom', 'lucide-react'], define: {'import.meta.env':'{}'},
 });
 const module = { exports: {} };
 runInNewContext(compiled.outputFiles[0].text, { module, exports: module.exports, require: createRequire(import.meta.url) });
-const { Manager } = module.exports;
+let { Manager } = module.exports;
 const tournament = { id: 't1', name: 'Campeonato', isActive: true, registrationFee: 1500,
   pairs: [{ id: 'pair1', player1Id: 'p1', player1Name: 'Ana', player2Id: 'p2', player2Name: 'Juan' }],
   zones: [], matches: [], playoffRounds: [], createdAt: '2026-11-25' };
@@ -45,6 +47,36 @@ const registrations = [{ playerId: 'p1', playerName: 'Ana', amount: 1500, saleId
 html = render({ tournaments: [{ ...tournament, registrations }] });
 assert(html.includes('0 por generar'));
 assert(html.includes('2 ya generadas'));
+assert(!html.includes('Venta eliminada'), 'Generated records are inside the modal');
+assert.match(html, /<button(?![^>]* disabled=")[^>]*>Inscripciones generadas<\/button>/);
+html = render({ tournaments: [{ ...tournament, registrations }], onGenerateRegistrations: undefined });
+assert.match(html, /<button(?![^>]* disabled=")[^>]*>Inscripciones generadas<\/button>/, 'Viewing existing registrations does not require generation permission');
+// Render the open dialog to check the visible payment states without a database.
+const modalBuild = buildSync({
+  stdin: { contents: readFileSync('src/components/TournamentManager.tsx', 'utf8').replace('const [showGeneratedRegistrations, setShowGeneratedRegistrations] = useState(false)', 'const [showGeneratedRegistrations, setShowGeneratedRegistrations] = useState(true)'), resolveDir: path.resolve('src/components'), loader: 'tsx' },
+  bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react-dom', 'lucide-react'], define: {'import.meta.env':'{}'},
+});
+const modalModule = { exports: {} };
+runInNewContext(modalBuild.outputFiles[0].text, { module: modalModule, exports: modalModule.exports, require: createRequire(import.meta.url) });
+Manager = modalModule.exports.default;
+const debit = { id: 'debit', playerId: 'p1', type: 'debit', amount: 1500, date: '2026-12-01', time: '12:00', createdAt: '2026-12-01T12:00:00Z', relatedSaleId: 'sale1' };
+const generatedProps = { tournaments: [{ ...tournament, registrations }], sales: [{ id: 'sale1', paymentMethod: 'current_account' }], currentAccountEntries: [debit] };
+html = render(generatedProps);
+assert(html.includes('role="dialog"'));
+assert(html.includes('Inscripción pendiente de cobro'));
+assert(html.includes('bg-red-100 text-red-800'));
 assert(html.includes('Venta eliminada'));
-assert.match(html, /<button[^>]*disabled=""[^>]*>Generar inscripciones<\/button>/);
+html = render({ ...generatedProps, currentAccountEntries: [debit, { ...debit, id: 'payment', type: 'credit', relatedSaleId: undefined }] });
+assert(html.includes('Inscripción pagada'));
+assert(html.includes('bg-green-100 text-green-800'));
+html = render({ ...generatedProps, tournaments: [{ ...tournament, registrations: registrations.slice(0, 1) }] });
+assert(html.includes('Generar pendientes (1)'));
+html = render({ ...generatedProps, onViewRegistrationSale() {} });
+assert.equal((html.match(/>Ver venta<\/button>/g) || []).length, 1, 'Only existing registration sales can be opened');
+html = render(generatedProps);
+assert(!html.includes('>Ver venta</button>'), 'Hide sale action without view permission');
+const sale = { id: 'sale1', type: 'direct', customerType: 'registered', customer: { id: 'p1', name: 'Ana' }, items: [{ id: 'item1', name: 'Inscripción al torneo Campeonato', quantity: 1, price: 1500, subtotal: 1500 }], totalAmount: 1500, paymentMethod: 'current_account', date: '2026-12-01', time: '12:00', createdAt: '2026-12-01T12:00:00Z' };
+const renderSale = onRegisterPayment => renderToStaticMarkup(React.createElement(module.exports.SaleDetail, { sale, onClose() {}, onRegisterPayment }));
+assert(renderSale(() => {}).includes('Registrar pago en Cuenta Corriente'));
+assert(!renderSale(undefined).includes('Registrar pago en Cuenta Corriente'));
 console.log('PASS: tournament billing controls, permissions, generated records and no extra collection action.');

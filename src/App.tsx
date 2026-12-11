@@ -381,13 +381,13 @@ function App() {
 
   // Load users from app-level system
   useEffect(() => {
-    if (isAuthenticated() && isAdmin()) {
+    if (isAuthenticated() && isAdmin() && activeTab === 'usuarios') {
       (async () => {
         const appUsers = await getAllUsers();
         setUsers(appUsers);
-      })();
+      })().catch(error => console.error('No se pudo actualizar la lista de usuarios:', error));
     }
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, activeTab]);
 
   // Show loading screen during authentication
   if (authLoading) {
@@ -1713,12 +1713,18 @@ function App() {
             <TournamentManager
               tournaments={currentTournaments}
               players={currentPlayers}
+              currentAccountEntries={currentCurrentAccountEntries}
+              sales={currentSales}
               isAdmin={can('tournaments.manage')}
               canDelete={can('tournaments.delete')}
               isEmployee={isEmployee()}
               onSave={handleTournamentSave}
               registrationBillingAvailable={tournamentBillingAvailable}
               onGenerateRegistrations={can('sales.create') && tournamentBillingAvailable ? handleGenerateTournamentRegistrations : undefined}
+              onViewRegistrationSale={can('sales.view') ? sale => {
+                setViewingSale(sale);
+                setShowSaleDetail(true);
+              } : undefined}
               onCreatePlayer={can('players.create') ? handleTournamentPlayerCreate : undefined}
               onDelete={handleTournamentDelete}
             />
@@ -1843,6 +1849,7 @@ function App() {
           {activeTab === 'usuarios' && isAdmin() && (
             <UserManagement
               users={users}
+              onRefresh={async () => { setUsers(await getAllUsers()); }}
               courts={currentCourts}
               players={currentPlayers}
               currentUser={user!}
@@ -1931,6 +1938,12 @@ function App() {
       {showSaleDetail && viewingSale && (
         <SaleDetailModal
           sale={viewingSale}
+          onRegisterPayment={can('accounts.pay') && viewingSale.customer.id && currentPlayers.some(player => player.id === viewingSale.customer.id) && currentTournaments.some(tournament => tournament.registrations?.some(registration => registration.saleId === viewingSale.id)) && getPlayerCurrentAccount(viewingSale.customer.id, viewingSale.customer.name, currentCurrentAccountEntries).balance < 0 ? () => {
+            setShowSaleDetail(false);
+            setViewingSale(null);
+            setPaymentPlayer(viewingSale.customer.id!);
+            setShowPaymentForm(true);
+          } : undefined}
           onClose={() => {
             setShowSaleDetail(false);
             setViewingSale(null);

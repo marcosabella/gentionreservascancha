@@ -10,6 +10,7 @@ import { formatDateTimeArgentina } from '../utils/timeSlots';
 
 interface UserManagementProps {
   users: AppUser[];
+  onRefresh?: () => Promise<void>;
   players: PlayerProfile[];
   courts: Court[];
   currentUser: AuthUser;
@@ -22,6 +23,7 @@ interface UserManagementProps {
 
 const UserManagement: React.FC<UserManagementProps> = ({
   users,
+  onRefresh,
   players,
   courts,
   currentUser,
@@ -33,6 +35,8 @@ const UserManagement: React.FC<UserManagementProps> = ({
 }) => {
   const inventory = useInventory();
   const [searchTerm, setSearchTerm] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [showRoleEdit, setShowRoleEdit] = useState(false);
@@ -241,6 +245,12 @@ const UserManagement: React.FC<UserManagementProps> = ({
           <h2 className="text-2xl font-bold text-gray-900">Usuarios y permisos</h2>
           <p className="text-gray-600">Administra cuentas de usuario y permisos de la aplicación</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {onRefresh && <button type="button" disabled={refreshing} onClick={async () => {
+          setRefreshing(true); setRefreshError('');
+          try { await onRefresh(); } catch { setRefreshError('No se pudo actualizar la lista de usuarios.'); }
+          finally { setRefreshing(false); }
+        }} className="rounded-lg border border-gray-300 px-4 py-3 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">{refreshing ? 'Actualizando...' : 'Actualizar usuarios'}</button>}
         <button
           onClick={() => setShowCreateForm(true)}
           className="flex items-center space-x-2 bg-green-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
@@ -248,7 +258,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
           <Plus className="w-5 h-5" />
           <span>Crear Usuario</span>
         </button>
+        </div>
       </div>
+      {refreshError && <p role="alert" className="text-sm text-red-700">{refreshError}</p>}
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -335,7 +347,10 @@ const UserManagement: React.FC<UserManagementProps> = ({
                   Estado
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Último Acceso
+                  Último inicio de sesión
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Última actividad
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Acciones
@@ -347,6 +362,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
                 const playerData = players.find(p => p.id === user.playerId);
                 const isCurrentUser = user.id === currentUser.id;
                 const lastLogin = user.lastLogin ? formatDateTimeArgentina(user.lastLogin) : null;
+                const lastActivity = user.lastActiveAt ? formatDateTimeArgentina(user.lastActiveAt) : null;
                 
                 return (
                   <tr key={user.id} className="hover:bg-gray-50">
@@ -400,6 +416,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
                       ) : (
                         'Nunca'
                       )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {lastActivity ? <div><div>{lastActivity.date}</div><div className="text-xs text-gray-400">{lastActivity.time}</div></div> : 'Sin registros'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-2">

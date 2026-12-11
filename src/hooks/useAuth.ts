@@ -5,6 +5,7 @@ import { locationManagementEnabled } from '../config/complex';
 import { supabase } from '../lib/supabase';
 import { authUserFromProfile, InvalidProfileSession } from '../utils/sessionProfile';
 import { bookingPushService } from '../services/bookingPushService';
+import { startUserActivityTracking } from '../utils/userActivity';
 
 const normalizeUsername = (value: string) => value.trim().toLowerCase();
 
@@ -12,6 +13,15 @@ export const useAuth = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user?.id || !supabase) return;
+    return startUserActivityTracking(async () => {
+      const { error } = await supabase.rpc('record_user_activity');
+      // Keep existing installations usable until their migration is applied.
+      if (error?.code === 'PGRST202' || error?.code === '42883') return false;
+      if (error) throw error;
+    });
+  }, [user?.id]);
 
   const invokeEdgeFunction = async (functionName: string, payload?: Record<string, unknown>, method = 'POST') => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;

@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import AnnouncementMessage from './AnnouncementMessage';
 import { announcementLimit } from '../../supabase/functions/_shared/announcementText';
-
-const emojis = ['😀', '😊', '😍', '😎', '🥳', '💪', '👏', '👍', '❤️', '🎾', '🏆', '🥇', '🔥', '⭐', '🎉', '🎊', '📣', '📅', '⏰', '📍', '✅', '⚠️', '💬', '🙏'];
+import { announcementEmojis as emojis } from '../utils/announcementEmojis';
 
 export default function AnnouncementEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const input = useRef<HTMLTextAreaElement>(null);
@@ -37,16 +36,13 @@ export default function AnnouncementEditor({ value, onChange }: { value: string;
       <button type="button" onMouseDown={event => event.preventDefault()} onClick={list} className="min-h-10 rounded-lg border px-3 text-sm">Lista</button>
       <button type="button" aria-expanded={showEmojis} aria-controls="announcement-emojis" onClick={() => setShowEmojis(previous => !previous)} className="min-h-10 rounded-lg border px-3 text-sm">😊 Emojis</button>
     </div>
-    <p className="text-xs text-gray-500">Podés usar emojis que no estén entre los sugeridos. Hacé clic en el título o mensaje y presioná <kbd className="rounded border bg-gray-50 px-1">Windows + .</kbd> para abrir el catálogo de emojis. En el celular, usá el botón de emojis del teclado. También podés copiar y pegar cualquier emoji.</p>
     {showEmojis && <div id="announcement-emojis" role="group" aria-label="Elegir emoji" className="flex flex-wrap gap-1 rounded-lg border bg-gray-50 p-2">{emojis.map(emoji => <button type="button" key={emoji} aria-label={`Insertar ${emoji}`} className="min-h-11 min-w-11 rounded-lg text-xl hover:bg-white" onMouseDown={event => event.preventDefault()} onClick={() => {
       const start = input.current?.selectionStart ?? value.length;
       replace(start, input.current?.selectionEnd ?? start, emoji, start + emoji.length, start + emoji.length);
     }}>{emoji}</button>)}</div>}
-    <textarea id="announcement-message" ref={input} required maxLength={announcementLimit} rows={5} value={value} onChange={event => { onChange(event.target.value); setNotice(''); }} aria-describedby="announcement-message-help announcement-message-count" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2" />
+    <textarea id="announcement-message" ref={input} required maxLength={announcementLimit} rows={5} value={value} onChange={event => { onChange(event.target.value); setNotice(''); }} aria-describedby="announcement-message-count" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2" />
     <div id="announcement-message-count" className="text-xs text-gray-500">{value.length}/{announcementLimit}</div>
-    <p id="announcement-message-help" className="text-xs text-gray-500">Seleccioná texto y aplicá un formato. También podés escribir o pegar emojis en el título y el mensaje.</p>
     {notice && <p role="status" className="text-sm text-amber-800">{notice}</p>}
     <div className="rounded-lg border bg-gray-50 p-3"><p className="mb-2 text-xs font-semibold text-gray-600">Vista previa en la bandeja</p>{value ? <AnnouncementMessage body={value} /> : <p className="text-sm text-gray-400">Tu mensaje aparecerá aquí.</p>}</div>
-    <p className="text-xs text-gray-500">Los avisos push muestran texto y emojis. El formato se ve al abrir el mensaje en la app.</p>
   </div>;
 }

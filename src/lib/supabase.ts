@@ -481,6 +481,7 @@ export type Database = {
           role: string
           is_active: boolean
           last_login: string | null
+          last_active_at: string | null
           password_hash: string | null
           password_updated_at: string | null
           created_by: string | null
@@ -495,6 +496,7 @@ export type Database = {
           role?: string
           is_active?: boolean
           last_login?: string | null
+          last_active_at?: string | null
           password_hash?: string | null
           password_updated_at?: string | null
           created_by?: string | null
@@ -509,6 +511,7 @@ export type Database = {
           role?: string
           is_active?: boolean
           last_login?: string | null
+          last_active_at?: string | null
           password_hash?: string | null
           password_updated_at?: string | null
           created_by?: string | null

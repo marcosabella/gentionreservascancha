@@ -1,6 +1,28 @@
 import type { CurrentAccountEntry, PlayerProfile, Sale, Tournament, TournamentRegistration } from '../types';
 import { getArgentinaDateString, getArgentinaTimeString } from './date';
 
+// Account payments are general credits: apply them to the oldest debts first.
+export function tournamentRegistrationBalances(entries: CurrentAccountEntry[]) {
+  const credits = new Map<string, number>();
+  const balances = new Map<string, number>();
+  const cents = (amount: number) => Math.round(amount * 100);
+  for (const entry of entries) {
+    if (entry.type === 'credit') credits.set(entry.playerId, (credits.get(entry.playerId) || 0) + cents(entry.amount));
+  }
+  const debits = entries.filter(entry => entry.type === 'debit').slice().sort((a, b) =>
+    `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  for (const entry of debits) {
+    const available = credits.get(entry.playerId) || 0;
+    const applied = Math.min(available, cents(entry.amount));
+    credits.set(entry.playerId, available - applied);
+    if (entry.relatedSaleId) {
+      const key = `${entry.playerId}:${entry.relatedSaleId}`;
+      balances.set(key, (balances.get(key) || 0) + (cents(entry.amount) - applied) / 100);
+    }
+  }
+  return balances;
+}
+
 export function tournamentRegistrationPreview(tournament: Pick<Tournament, 'pairs' | 'registrationFee' | 'registrations'>, players: PlayerProfile[]) {
   const ids = [...new Set(tournament.pairs.flatMap(pair => [pair.player1Id, pair.player2Id].filter((id): id is string => Boolean(id))))];
   const registered = new Set((tournament.registrations || []).map(item => item.playerId));
