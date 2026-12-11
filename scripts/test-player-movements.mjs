@@ -47,15 +47,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import Detail from './src/components/CurrentAccountDetail';
 import { AccessContext } from './src/config/AccessContext';
 const account = { playerId: 'me', playerName: 'Jugador', balance: -10, entries: [{id:'e', type:'debit', date:'2026-10-20', time:'10:00', amount:10, description:'Cargo'}] };
-export function render(role, permissions = [], movements) {
-  return renderToStaticMarkup(<AccessContext.Provider value={{ id:'u', role, permissions }}><Detail account={account} onDeleteEntry={() => {}} onClose={() => {}} isModal={false} movements={movements} /></AccessContext.Provider>);
-}`, resolveDir: process.cwd(), loader: 'tsx' }, jsx: 'automatic', bundle: true, write: false, platform: 'node', format: 'cjs', external: ['react', 'react-dom/server', 'react/jsx-runtime'] });
+export function render(role, permissions = [], movements, sales = [], relatedSaleId) {
+  const linkedAccount = { ...account, entries: account.entries.map(entry => ({ ...entry, relatedSaleId })) };
+  return renderToStaticMarkup(<AccessContext.Provider value={{ id:'u', role, permissions }}><Detail account={linkedAccount} sales={sales} onDeleteEntry={() => {}} onClose={() => {}} isModal={false} movements={movements} /></AccessContext.Provider>);
+}`, resolveDir: process.cwd(), loader: 'tsx' }, jsx: 'automatic', bundle: true, write: false, platform: 'node', format: 'cjs', define: { 'import.meta.env': '{}' }, external: ['react', 'react-dom/server', 'react/jsx-runtime'] });
 const mod = { exports: {} };
 new Function('require', 'module', 'exports', rendered.outputFiles[0].text)(createRequire(import.meta.url), mod, mod.exports);
 assert(!mod.exports.render('player').includes('Eliminar movimiento'));
 assert(!mod.exports.render('player').includes('>Acciones<'));
 assert(mod.exports.render('admin').includes('Eliminar movimiento'));
 assert(!mod.exports.render('employee', ['accounts.view']).includes('Eliminar movimiento'));
+const linkedHtml = mod.exports.render('employee', ['accounts.view'], undefined, sales, 's3');
+assert(linkedHtml.includes('aria-label="Ver detalle de la venta"'), 'Account viewers can inspect the linked sale without delete permission');
+assert(linkedHtml.includes('>Acciones<'));
+assert(!linkedHtml.includes('Eliminar movimiento'));
+assert(!mod.exports.render('employee', ['accounts.view'], undefined, sales, 'missing').includes('Ver detalle de la venta'), 'Deleted or unavailable sales do not offer a broken action');
+assert(!mod.exports.render('employee', ['accounts.view'], undefined, sales).includes('Ver detalle de la venta'), 'Unlinked account payments do not offer a sale action');
 const html = mod.exports.render('player', [], movements);
 assert(!html.includes('Eliminar movimiento'));
 assert(html.includes('<table') && html.includes('>Debe<') && html.includes('>Haber<') && html.includes('>Saldo<'));

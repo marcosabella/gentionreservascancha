@@ -1,11 +1,12 @@
 import { AccessContext, ActionButton } from '../config/AccessContext';
 import { hasPermission } from '../config/permissions';
-import React, { useContext } from 'react';
-import { X, Calendar, TrendingDown, TrendingUp, CreditCard, FileText, Trash2 } from 'lucide-react';
-import { PlayerCurrentAccount, CurrentAccountEntry } from '../types';
+import React, { useContext, useState } from 'react';
+import { X, Calendar, TrendingDown, TrendingUp, CreditCard, FileText, Trash2, Eye } from 'lucide-react';
+import { PlayerCurrentAccount, CurrentAccountEntry, Sale } from '../types';
 import { formatCurrency, formatDate } from '../utils/timeSlots';
 import type { PlayerMovement } from '../utils/playerMovements';
 import PlayerMovementHistory from './PlayerMovementHistory';
+import SaleDetailModal from './SaleDetailModal';
 
 interface CurrentAccountDetailProps {
   account: PlayerCurrentAccount;
@@ -13,11 +14,16 @@ interface CurrentAccountDetailProps {
   onClose: () => void;
   isModal?: boolean;
   movements?: PlayerMovement[];
+  sales?: Sale[];
 }
 
-const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, onDeleteEntry, onClose, isModal = true, movements }) => {
+const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, onDeleteEntry, onClose, isModal = true, movements, sales = [] }) => {
   const user = useContext(AccessContext);
+  const [viewingSaleId, setViewingSaleId] = useState<string | null>(null);
+  const viewingSale = sales.find(sale => sale.id === viewingSaleId);
   const canDelete = !!onDeleteEntry && !!user && user.role !== 'player' && hasPermission(user, 'accounts.delete');
+  const hasSaleDetails = account.entries.some(entry => sales.some(sale => sale.id === entry.relatedSaleId));
+  const showActions = canDelete || hasSaleDetails;
   const getEntryIcon = (entry: CurrentAccountEntry) => {
     if (entry.type === 'debit') return <TrendingDown className="w-4 h-4 text-red-500" />;
     return <TrendingUp className="w-4 h-4 text-green-500" />;
@@ -123,7 +129,7 @@ const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, on
                 <p>No hay movimientos registrados</p>
               </div>
             ) : (
-              <div className="bg-gray-50 rounded-lg overflow-hidden">
+              <div className="bg-gray-50 rounded-lg overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-100">
                     <tr>
@@ -132,7 +138,7 @@ const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, on
                       <th className="px-4 py-3 text-left text-sm font-medium text-gray-700">Tipo</th>
                       <th className="px-4 py-3 text-right text-sm font-medium text-gray-700">Monto</th>
                       <th className="px-4 py-3 text-right text-sm font-medium text-gray-700">Saldo</th>
-                      {canDelete && <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Acciones</th>}
+                      {showActions && <th className="px-4 py-3 text-center text-sm font-medium text-gray-700">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
@@ -140,6 +146,7 @@ const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, on
                       let runningBalance = 0;
                       return [...account.entries].reverse().map(entry => {
                         runningBalance += entry.type === 'credit' ? entry.amount : -entry.amount;
+                        const relatedSale = sales.find(sale => sale.id === entry.relatedSaleId);
                         
                         return (
                           <tr key={entry.id}>
@@ -182,14 +189,25 @@ const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, on
                                 {runningBalance < 0 ? 'Debe' : runningBalance > 0 ? 'A favor' : 'Sin saldo'}
                               </div>
                             </td>
-                            {canDelete && <td className="px-4 py-3 text-center">
-                              <ActionButton permission="accounts.delete"
-                                onClick={() => onDeleteEntry?.(entry.id)}
-                                className="inline-flex items-center px-2 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-                                title="Eliminar movimiento"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </ActionButton>
+                            {showActions && <td className="px-4 py-3 text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                {relatedSale && <button
+                                  type="button"
+                                  onClick={() => setViewingSaleId(relatedSale.id)}
+                                  className="inline-flex items-center px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                                  title="Ver detalle de la venta"
+                                  aria-label="Ver detalle de la venta"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                </button>}
+                                {canDelete && <ActionButton permission="accounts.delete"
+                                  onClick={() => onDeleteEntry?.(entry.id)}
+                                  className="inline-flex items-center px-2 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
+                                  title="Eliminar movimiento"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </ActionButton>}
+                              </div>
                             </td>}
                           </tr>
                         );
@@ -215,20 +233,21 @@ const CurrentAccountDetail: React.FC<CurrentAccountDetailProps> = ({ account, on
         </div>
   );
 
-  if (isModal) {
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-        <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+  return (
+    <>
+      {isModal ? (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            {content}
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200">
           {content}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-      {content}
-    </div>
+      )}
+      {viewingSale && <SaleDetailModal sale={viewingSale} onClose={() => setViewingSaleId(null)} />}
+    </>
   );
 };
 

@@ -1940,6 +1940,7 @@ function App() {
 
       {showCurrentAccountDetail && viewingAccount && (
         <CurrentAccountDetail
+          sales={filteredSales}
           account={getPlayerCurrentAccount(
             viewingAccount,
             currentPlayers.find(p => p.id === viewingAccount)?.name || '',
