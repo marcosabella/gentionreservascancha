@@ -1,10 +1,10 @@
 import { ActionButton, AccessContext } from '../config/AccessContext';
 import { hasPermission } from '../config/permissions';
-import React, { useContext, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import { Calendar, Plus, Clock, MapPin } from 'lucide-react';
 import { Court, Booking, TimeSlot, RecurringBooking, PlayerProfile, CourtUnavailability } from '../types';
 import { generateTimeSlots, formatDate } from '../utils/timeSlots';
-import { dateOnlyToLocalDate, getArgentinaDateString } from '../utils/date';
+import { getArgentinaDateString } from '../utils/date';
 import { getReasonLabel } from '../utils/availability';
 import BookingActionPopup from './BookingActionPopup';
 import ConfirmDialog from './ConfirmDialog';
@@ -26,6 +26,7 @@ interface BookingCalendarProps {
   onBookingClick: (booking: Booking) => void;
   onBookingEdit: (booking: Booking) => void;
   onBookingClose: (booking: Booking) => void;
+  onResolveRecurringBooking: (recurring: RecurringBooking, date: string) => Promise<Booking>;
 }
 
 const BookingCalendar: React.FC<BookingCalendarProps> = ({
@@ -38,13 +39,16 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
   onNewBooking,
   onBookingClick,
   onBookingEdit,
-  onBookingClose
+  onBookingClose,
+  onResolveRecurringBooking
 }) => {
   const [selectedDate, setSelectedDate] = useState(getArgentinaDateString);
   const accessUser = useContext(AccessContext);
   const [selectedCourt, setSelectedCourt] = useState('all');
   const [showBookingPopup, setShowBookingPopup] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const resolvingRecurring = useRef(false);
+  const [isResolvingRecurring, setIsResolvingRecurring] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const [dialogConfig, setDialogConfig] = useState({
     title: '',
@@ -70,7 +74,8 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
   console.log('Selected Date:', selectedDate);
   console.log('Selected Court:', selectedCourt);
 
-  const handleSlotClick = (courtId: string, slot: TimeSlot) => {
+  const handleSlotClick = async (courtId: string, slot: TimeSlot) => {
+    if (resolvingRecurring.current) return;
     if (slot.available) {
       if (accessUser?.role === 'employee' && !hasPermission(accessUser, 'bookings.create')) return;
       // Calcular hora de fin (1.5 horas después)
@@ -103,8 +108,38 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
         onCancel: () => {}
       });
       setShowDialog(true);
-    } else if (slot.bookingId) {
-      const booking = bookings.find(b => b.id === slot.bookingId);
+    } else if (slot.bookingId || slot.recurringBookingId) {
+      let booking = bookings.find(b => b.id === slot.bookingId);
+      if (!booking && slot.recurringBookingId) {
+        const recurring = recurringBookings.find(item => item.id === slot.recurringBookingId);
+        if (!recurring) return;
+        if (isPlayerRole) {
+          setDialogConfig({
+            ...dialogConfig, title: 'Horario Ocupado', message: 'Este horario corresponde a un turno fijo.',
+            content: null, type: 'info', confirmText: 'Cerrar', cancelText: '', maxWidth: 'md',
+            onConfirm: () => setShowDialog(false), onCancel: () => setShowDialog(false)
+          });
+          setShowDialog(true);
+          return;
+        }
+        resolvingRecurring.current = true;
+        setIsResolvingRecurring(true);
+        try {
+          booking = await onResolveRecurringBooking(recurring, selectedDate);
+        } catch (error) {
+          setDialogConfig({
+            ...dialogConfig, title: 'No se pudo abrir la reserva',
+            message: error instanceof Error ? error.message : 'No se pudo cargar el turno fijo. Volvé a intentar.',
+            content: null, type: 'error', confirmText: 'Cerrar', cancelText: '', maxWidth: 'md',
+            onConfirm: () => setShowDialog(false), onCancel: () => setShowDialog(false)
+          });
+          setShowDialog(true);
+          return;
+        } finally {
+          resolvingRecurring.current = false;
+          setIsResolvingRecurring(false);
+        }
+      }
       if (booking) {
         if (isPlayerRole && currentPlayerProfile) {
           const isOwnBooking = booking.players.some(p => p.id === currentPlayerProfile.id);
@@ -245,16 +280,8 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
           const canShowBookingOwner =
             !isPlayerRole || bookingOwner?.id === currentPlayerProfile?.id;
           
-          // Check if this slot has a recurring booking
-          const selectedDateObj = dateOnlyToLocalDate(selectedDate);
-          const dayOfWeek = selectedDateObj.getDay();
-          const recurringBooking = recurringBookings.find(recurring => 
-            recurring.courtId === court.id &&
-            recurring.dayOfWeek === dayOfWeek &&
-            recurring.startTime === slot.time &&
-            recurring.isActive &&
-            !recurring.skipDates.includes(selectedDate)
-          );
+          // Use the same recurring occurrence that marked this slot as occupied.
+          const recurringBooking = recurringBookings.find(recurring => recurring.id === slot.recurringBookingId);
           const canShowRecurringOwner =
             !isPlayerRole || recurringBooking?.playerId === currentPlayerProfile?.id;
           
@@ -346,9 +373,11 @@ const BookingCalendar: React.FC<BookingCalendarProps> = ({
                           {recurringBooking.playerName}
                         </div>
                       )}
-                      <div className="text-xs text-blue-600 font-medium">
-                        Turno Fijo
-                      </div>
+                      {!isPlayerRole && (
+                        <div className="text-xs text-blue-600 font-medium">
+                          {isResolvingRecurring ? 'Abriendo reserva...' : 'Click para gestionar'}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

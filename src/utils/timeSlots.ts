@@ -221,6 +221,7 @@ export const generateTimeSlots = (
       time,
       available: isAvailable,
       bookingId: conflictingBookingId,
+      recurringBookingId: recurringBooking?.id,
       unavailableId: unavailability?.id
     });
 

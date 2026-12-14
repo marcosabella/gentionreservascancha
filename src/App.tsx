@@ -346,8 +346,8 @@ function App() {
             try {
               if (!isSupabaseDataReady) return;
 
-              const bookingId = await bookingsService.create(newBooking);
-              console.log('Created recurring booking in DB:', bookingId);
+              const savedBooking = await bookingsService.ensureRecurringOccurrence(newBooking);
+              console.log('Created recurring booking in DB:', savedBooking.id);
             } catch (error: any) {
               if (!error.message?.includes('duplicate') && !error.message?.includes('unique')) {
                 console.error('Error creating recurring booking:', error);
@@ -1571,6 +1571,23 @@ function App() {
     }
   };
 
+  const resolveRecurringBooking = async (recurring: RecurringBooking, date: string): Promise<Booking> => {
+    if (!isStaff() || !allowEmployee('bookings.create')) throw new Error('No tenés permiso para generar la reserva del turno fijo');
+    if (!isSupabaseDataReady) throw new Error('Esperá a que se conecte el sistema para gestionar el turno fijo');
+    const court = currentCourts.find(item => item.id === recurring.courtId);
+    const player = currentPlayers.find(item => item.id === recurring.playerId);
+    if (!court) throw new Error('No se encontró la cancha del turno fijo');
+    const booking = await bookingsService.ensureRecurringOccurrence({
+      courtId: court.id, courtName: court.name, stockLocationId: court.stockLocationId,
+      date, startTime: recurring.startTime, endTime: recurring.endTime,
+      players: [{ id: recurring.playerId, name: recurring.playerName, email: player?.email || '', phone: player?.phone || '', isOrganizer: true }],
+      consumptions: [], totalPrice: court.pricePerTurn, status: 'confirmed',
+      isRecurring: true, recurringBookingId: recurring.id, createdAt: new Date().toISOString()
+    });
+    setDbBookings(previous => [...previous.filter(item => item.id !== booking.id), booking]);
+    return booking;
+  };
+
   // Get current user's player profile
   const currentPlayerProfile = user?.playerId
     ? currentPlayers.find(p => p.id === user.playerId)
@@ -1675,6 +1692,7 @@ function App() {
               onBookingClick={handleBookingClick}
               onBookingEdit={handleBookingEdit}
               onBookingClose={handleBookingClose}
+              onResolveRecurringBooking={resolveRecurringBooking}
             />
           )}
 

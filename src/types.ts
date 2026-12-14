@@ -117,6 +117,7 @@ export interface TimeSlot {
   time: string;
   available: boolean;
   bookingId?: string;
+  recurringBookingId?: string;
   unavailableId?: string;
 }
 

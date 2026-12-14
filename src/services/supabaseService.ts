@@ -398,7 +398,50 @@ export const consumablesService = {
 };
 
 // Bookings
+const pendingRecurringOccurrences = new Map<string, Promise<Booking>>();
+
 export const bookingsService = {
+  async ensureRecurringOccurrence(booking: Omit<Booking, 'id'>): Promise<Booking> {
+    if (!booking.isRecurring || !booking.recurringBookingId) throw new Error('El turno no es fijo');
+    const key = [booking.courtId, booking.date, booking.startTime.slice(0, 5), booking.endTime.slice(0, 5)].join('|');
+    const pending = pendingRecurringOccurrences.get(key);
+    if (pending) return pending;
+    const resolve = async () => {
+      const findExisting = async () => {
+        const { data, error } = await supabase.from('bookings')
+          .select('*, booking_players(*), booking_consumptions(*)')
+          .eq('court_id', booking.courtId).eq('date', booking.date)
+          .eq('start_time', booking.startTime).eq('end_time', booking.endTime)
+          .in('status', ['confirmed', 'pending', 'in-progress', 'completed'])
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        const rows = data || [];
+        const existing = rows.find(row => row.status === 'completed') || rows[0];
+        return existing ? bookingFromRow(existing) : null;
+      };
+      const existing = await findExisting();
+      if (existing) return existing;
+      let id: string;
+      try {
+        id = await bookingsService.create(booking);
+      } catch (error) {
+        const createdElsewhere = await findExisting();
+        if (createdElsewhere) return createdElsewhere;
+        throw error;
+      }
+      const saved = await bookingsService.getById(id);
+      if (!saved) throw new Error('No se pudo cargar la reserva del turno fijo');
+      return saved;
+    };
+    const operation = resolve();
+    pendingRecurringOccurrences.set(key, operation);
+    try {
+      return await operation;
+    } finally {
+      pendingRecurringOccurrences.delete(key);
+    }
+  },
+
   async getById(id: string): Promise<Booking | null> {
     const { data, error } = await supabase.from('bookings')
       .select('*, booking_players(*), booking_consumptions(*)').eq('id', id).maybeSingle();
