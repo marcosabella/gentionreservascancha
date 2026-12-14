@@ -94,6 +94,15 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const [saveMessage, setSaveMessage] = useState('');
   const [showRegistrationReview, setShowRegistrationReview] = useState(false);
   const [showGeneratedRegistrations, setShowGeneratedRegistrations] = useState(false);
+  const [registrationSearch, setRegistrationSearch] = useState('');
+  const [registrationPaymentFilter, setRegistrationPaymentFilter] = useState<'all' | 'paid' | 'pending'>('all');
+
+  useEffect(() => {
+    if (showGeneratedRegistrations) {
+      setRegistrationSearch('');
+      setRegistrationPaymentFilter('all');
+    }
+  }, [showGeneratedRegistrations]);
   const persistDraft = async (next: typeof draft) => {
     if (savingRef.current) return false;
     savingRef.current = true;
@@ -143,6 +152,18 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
   const registrationPreview = tournamentRegistrationPreview(draft, players);
   const registrationBalances = useMemo(() => tournamentRegistrationBalances(currentAccountEntries), [currentAccountEntries]);
   const hasRegistrations = Boolean(draft.registrations?.length);
+  const normalizeRegistrationName = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
+  const registrationSearchTerm = normalizeRegistrationName(registrationSearch);
+  const filteredRegistrations = (draft.registrations || []).map(item => {
+    const sale = sales.find(sale => sale.id === item.saleId);
+    const deleted = !item.saleId || !sale;
+    const balance = item.saleId ? registrationBalances.get(`${item.playerId}:${item.saleId}`) : undefined;
+    const paid = !deleted && (balance === 0 || (balance === undefined && sale.paymentMethod !== 'current_account' && !sale.distribution));
+    return { item, sale, deleted, balance, paid };
+  }).filter(({ item, deleted, paid }) =>
+    normalizeRegistrationName(item.playerName).includes(registrationSearchTerm) &&
+    (registrationPaymentFilter === 'all' || (registrationPaymentFilter === 'paid' ? paid : !deleted && !paid))
+  );
   const generateRegistrations = async () => {
     if (savingRef.current || !registrationBillingAvailable || !onGenerateRegistrations || !registrationPreview.validFee || registrationPreview.blocked.length || !registrationPreview.pending.length) return;
     savingRef.current = true;
@@ -1633,14 +1654,25 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
             <button type="button" autoFocus aria-label="Cerrar inscripciones generadas" onClick={() => setShowGeneratedRegistrations(false)} className="rounded-lg p-1 text-gray-500 hover:bg-gray-100"><X className="h-6 w-6" /></button>
           </div>
           <p className="text-sm text-gray-600">Estado calculado con los movimientos de Cuenta Corriente. Los pagos se aplican primero a las deudas más antiguas.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-medium text-gray-700">
+              <span>Buscar jugador</span>
+              <input type="search" value={registrationSearch} onChange={event => setRegistrationSearch(event.target.value)} placeholder="Nombre del jugador" className="w-full rounded-lg border border-gray-300 px-3 py-2 font-normal" />
+            </label>
+            <label className="space-y-1 text-sm font-medium text-gray-700">
+              <span>Estado de pago</span>
+              <select value={registrationPaymentFilter} onChange={event => setRegistrationPaymentFilter(event.target.value as typeof registrationPaymentFilter)} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal">
+                <option value="all">Todas</option>
+                <option value="paid">Pagadas</option>
+                <option value="pending">Pendientes</option>
+              </select>
+            </label>
+          </div>
+          <p role="status" className="text-sm text-gray-600">Mostrando {filteredRegistrations.length} de {draft.registrations?.length || 0} inscripciones</p>
           <div className="overflow-x-auto rounded-lg border border-gray-200">
             <table className="w-full text-sm">
               <thead className="bg-gray-50"><tr><th className="p-3 text-left">Jugador</th><th className="p-3 text-right">Inscripción generada</th><th className="p-3 text-left">Estado de cobro</th>{onViewRegistrationSale && <th className="p-3 text-left">Acción</th>}</tr></thead>
-              <tbody>{(draft.registrations || []).map(item => {
-                const sale = sales.find(sale => sale.id === item.saleId);
-                const deleted = !item.saleId || !sale;
-                const balance = item.saleId ? registrationBalances.get(`${item.playerId}:${item.saleId}`) : undefined;
-                const paid = !deleted && (balance === 0 || (balance === undefined && sale.paymentMethod !== 'current_account' && !sale.distribution));
+              <tbody>{filteredRegistrations.map(({ item, sale, deleted, balance, paid }) => {
                 return <tr key={item.playerId} className="border-t border-gray-100">
                   <td className="p-3">{item.playerName}</td>
                   <td className="p-3 text-right whitespace-nowrap">{formatCurrency(item.amount)}</td>
@@ -1649,7 +1681,9 @@ const TournamentManager: React.FC<TournamentManagerProps> = ({
                   </span></td>
                   {onViewRegistrationSale && <td className="p-3">{sale && <button type="button" onClick={() => { setShowGeneratedRegistrations(false); onViewRegistrationSale(sale); }} className="whitespace-nowrap rounded-lg border border-blue-200 px-3 py-2 font-medium text-blue-700 hover:bg-blue-50">Ver venta</button>}</td>}
                 </tr>;
-              })}</tbody>
+              })}
+              {filteredRegistrations.length === 0 && <tr><td colSpan={onViewRegistrationSale ? 4 : 3} className="p-6 text-center text-gray-500">No hay inscripciones que coincidan con los filtros.</td></tr>}
+              </tbody>
             </table>
           </div>
           <div className="flex flex-wrap justify-end gap-3 border-t pt-4">

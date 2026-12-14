@@ -1,0 +1,33 @@
+{
+  "migration": "20261212120000",
+  "stagedSource": "dev/release.local/guest-credit-publication",
+  "deployments": [
+    {
+      "project": "zcixnnzxxkylotbjudhk",
+      "site": "padelcenter",
+      "siteId": "aa5bf817-57cc-4043-bf11-7fba4d899dfb",
+      "url": "https://padelcenter.netlify.app",
+      "deployId": "6b1d9d5c1f40ba9e7f444b65",
+      "state": "ready",
+      "title": "Cuenta corriente para clientes ocasionales en ventas directas",
+      "at": "2026-12-12T19:15:50.194Z",
+      "workingTree": true,
+      "guestCredit": true,
+      "unrelatedAnnouncementChangesExcluded": true
+    },
+    {
+      "project": "qsvdpdifygmzdawxfyqv",
+      "site": "r24padel",
+      "siteId": "ad3ff8e3-60b6-44f3-957b-45a256972c20",
+      "url": "https://r24padel.netlify.app",
+      "deployId": "6b1d9d654fc0083e58dfec50",
+      "state": "ready",
+      "title": "Cuenta corriente para clientes ocasionales en ventas directas",
+      "at": "2026-12-12T19:15:59.813Z",
+      "workingTree": true,
+      "guestCredit": true,
+      "unrelatedAnnouncementChangesExcluded": true
+    }
+  ],
+  "at": "2026-12-12T19:16:33.538Z"
+}

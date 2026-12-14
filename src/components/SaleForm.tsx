@@ -3,7 +3,7 @@ import { validateStock } from '../utils/stock';
 import { useInventory, useLocationProducts } from '../config/InventoryContext';
 import { Save, X, Plus, Minus, Search } from 'lucide-react';
 import { Sale, SaleItem, SaleParticipant, SaleDistribution, ConsumableItem, PlayerProfile, ConsumableCategory } from '../types';
-import { addSaleParticipant, getSaleShares, isFinalConsumer, saleParticipantAmounts, validateSaleDistribution } from '../utils/saleDistribution';
+import { addSaleParticipant, canUseSaleCredit, getSaleShares, isFinalConsumer, saleParticipantAmounts, validateSaleDistribution } from '../utils/saleDistribution';
 import { formatCurrency } from '../utils/timeSlots';
 import { getArgentinaDateString, getArgentinaTimeString } from '../utils/date';
 import PlayerSearchPopup from './PlayerSearchPopup';
@@ -103,7 +103,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
     if (participants.length) {
       const error = validateSaleDistribution(formData.items, distribution);
       if (error) { alert(error); return; }
-      if (participants.some(person => person.paymentMethod === 'current_account' && (!person.registered || !isCreditEnabled(person.id, players)))) {
+      if (participants.some(person => person.paymentMethod === 'current_account' && !canUseSaleCredit(person, players))) {
         alert('La cuenta corriente solo está disponible para jugadores habilitados.'); return;
       }
     }
@@ -252,7 +252,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
                         const amounts = saleParticipantAmounts(person, shares[person.id] || 0);
                         return <React.Fragment key={person.id}><tr>
                           <td className="p-3 font-medium">{person.name}</td><td className="p-3 text-gray-500">{person.registered ? 'Registrado' : 'Ocasional'}</td>
-                          <td className="p-3"><select aria-label={'Medio de pago de ' + person.name} value={person.paymentMethod || 'cash'} onChange={event => setParticipantMethod(person.id, event.target.value as SaleParticipant['paymentMethod'])} className="w-full min-w-32 rounded-lg border p-2"><option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="transfer">Transferencia</option><option value="current_account" disabled={!person.registered || !isCreditEnabled(person.id, players)}>Cuenta Corriente</option>{!isFinalConsumer(person) && <option value="complimentary">Bonificado (sin cobro)</option>}</select>
+                          <td className="p-3"><select aria-label={'Medio de pago de ' + person.name} value={person.paymentMethod || 'cash'} onChange={event => setParticipantMethod(person.id, event.target.value as SaleParticipant['paymentMethod'])} className="w-full min-w-32 rounded-lg border p-2"><option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="transfer">Transferencia</option><option value="current_account" disabled={!canUseSaleCredit(person, players)}>Cuenta Corriente</option>{!isFinalConsumer(person) && <option value="complimentary">Bonificado (sin cobro)</option>}</select>
                           </td>
                           <td className="p-3 text-right font-semibold">{formatCurrency(amounts.net)}{amounts.waived > 0 && <span className="block text-xs font-normal text-amber-800">Bonificado: {formatCurrency(amounts.waived)}</span>}</td>
                           <td className="p-3"><button type="button" aria-label={`Quitar a ${person.name}`} onClick={() => removeParticipant(person.id)}><X className="h-4 w-4 text-red-600" /></button></td>
@@ -261,7 +261,7 @@ const SaleForm: React.FC<SaleFormProps> = ({
                     </table>
                     {!participants.length && <p className="p-3 text-sm text-gray-500">Agregá clientes para dividir consumibles. Sin selección, se registra a Consumidor Final.</p>}
                   </div>
-                  {participants.length > 0 && <p className="text-xs text-gray-500">Cada cliente paga su parte con el medio elegido. Cuenta corriente disponible para jugadores habilitados.</p>}
+                  {participants.length > 0 && <p className="text-xs text-gray-500">Cada cliente paga su parte con el medio elegido. Cuenta corriente disponible para jugadores habilitados y clientes ocasionales con nombre. Al guardar, el ocasional tendrá una ficha para consultar y cobrar su deuda.</p>}
                 </div>
 
               </div>

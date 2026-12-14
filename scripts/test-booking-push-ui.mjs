@@ -109,8 +109,12 @@ for (const brand of ['PADEL CENTER', 'PURA VIDA']) {
   windows = [];
   handlers.get('notificationclick')(announcementClick()); await done;
   assert.equal(opened.at(-1), `${scope}?playerAnnouncement=${announcementId}`);
-  windows = [{ url: scope, focus: async () => {}, postMessage: message => posted.push(message) }];
+  const navigated = [];
+  windows = [{ url: scope, navigate: async url => { navigated.push(url); return { focus: async () => { focused++; } }; } }];
   handlers.get('notificationclick')(announcementClick()); await done;
-  assert.equal(posted.at(-1).type, 'OPEN_PLAYER_ANNOUNCEMENT'); assert.equal(posted.at(-1).id, announcementId);
+  assert.equal(navigated[0], `${scope}?playerAnnouncement=${announcementId}`, 'Warm app retains the exact message through login/data loading');
+  windows = [{ url: scope, navigate: async () => { throw Error('Cannot navigate'); } }];
+  handlers.get('notificationclick')(announcementClick()); await done;
+  assert.equal(opened.at(-1), `${scope}?playerAnnouncement=${announcementId}`, 'Navigation failure must not lose the target');
 }
 console.log('PASS: permission gesture, account switching, subscription cleanup, offline disable, encrypted-key registration, push display, malformed payload fallback and safe notification navigation.');

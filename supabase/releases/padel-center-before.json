@@ -6,11 +6,11 @@
   "baseline_policies": 4,
   "cash": "cash_sessions",
   "counts": {
-    "accounts": 140,
-    "bookings": 573,
-    "players": 338,
-    "profiles": 54,
-    "sales": 283
+    "accounts": 269,
+    "bookings": 575,
+    "players": 358,
+    "profiles": 67,
+    "sales": 370
   },
   "history": "supabase_migrations.schema_migrations",
   "invalid_credits": 0,
@@ -244,7 +244,23 @@
     {
       "name": "tournament_registrations",
       "version": "20261125120000"
+    },
+    {
+      "name": "employee_court_access",
+      "version": "20261201150000"
+    },
+    {
+      "name": "stock_by_location",
+      "version": "20261201170000"
+    },
+    {
+      "name": "announcement_delivery_read_status",
+      "version": "20261211120000"
+    },
+    {
+      "name": "user_last_activity",
+      "version": "20261211140000"
     }
   ],
-  "at": "2026-12-01T14:44:42.477Z"
+  "at": "2026-12-12T18:30:59.005Z"
 }

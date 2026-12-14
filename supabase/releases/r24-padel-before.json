@@ -7,8 +7,8 @@
   "cash": "cash_sessions",
   "counts": {
     "accounts": 0,
-    "bookings": 0,
-    "players": 0,
+    "bookings": 8,
+    "players": 21,
     "profiles": 1,
     "sales": 0
   },
@@ -152,7 +152,19 @@
     {
       "name": "stock_by_location",
       "version": "20261201170000"
+    },
+    {
+      "name": "product_location_assignment",
+      "version": "20261203120000"
+    },
+    {
+      "name": "announcement_delivery_read_status",
+      "version": "20261211120000"
+    },
+    {
+      "name": "user_last_activity",
+      "version": "20261211140000"
     }
   ],
-  "at": "2026-12-01T14:44:52.229Z"
+  "at": "2026-12-12T18:31:14.002Z"
 }

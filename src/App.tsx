@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { buildTournamentRegistrationBatch, tournamentRegistrationPreview } from './utils/tournamentRegistration';
-import { getSaleShares, saleParticipantAmounts } from './utils/saleDistribution';
+import { getSaleShares, registerLocalSaleCredit, saleParticipantAmounts } from './utils/saleDistribution';
 import { AccessContext } from './config/AccessContext';
 import { InventoryContext } from './config/InventoryContext';
 import { productsAtLocation } from './utils/locationStock';
@@ -1421,6 +1421,9 @@ function App() {
           await syncSaleCurrentAccountEntry(saleId, true);
         }
       } else {
+        const normalized = registerLocalSaleCredit(saleData, currentPlayers);
+        saleData = normalized.sale;
+        if (normalized.created.length) setLocalPlayers(previous => [...previous, ...normalized.created]);
         if (editingSale) {
           setLocalSales(prev => prev.map(sale => 
             sale.id === editingSale.id 

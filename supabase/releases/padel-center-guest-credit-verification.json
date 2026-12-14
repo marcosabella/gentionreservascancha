@@ -1,0 +1,22 @@
+{
+  "project": "zcixnnzxxkylotbjudhk",
+  "version": "20261212120000",
+  "applied": true,
+  "permissions": {
+    "anonymous": false,
+    "bypass": false,
+    "callable": true,
+    "credit_guard": true
+  },
+  "beforeCounts": {
+    "players": 359,
+    "sales": 374,
+    "accounts": 273
+  },
+  "afterCounts": {
+    "players": 359,
+    "sales": 374,
+    "accounts": 273
+  },
+  "at": "2026-12-12T19:15:09.518Z"
+}

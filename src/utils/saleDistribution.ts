@@ -1,7 +1,29 @@
-import type { Sale, SaleDistribution, SaleItem, SaleParticipant } from '../types';
+import type { PlayerProfile, Sale, SaleDistribution, SaleItem, SaleParticipant } from '../types';
+import { isCreditEnabled } from './playerCredit';
 
 export const isFinalConsumer = (person: Pick<SaleParticipant, 'registered' | 'name'>) =>
   !person.registered && person.name.trim().toLocaleLowerCase() === 'consumidor final';
+
+export const canUseSaleCredit = (person: SaleParticipant, players: PlayerProfile[]) =>
+  person.registered ? isCreditEnabled(person.id, players) : !!person.name.trim() && !isFinalConsumer(person);
+
+// The database performs this same conversion atomically with the sale online.
+export function registerLocalSaleCredit(sale: Omit<Sale, 'id' | 'createdAt'>, players: PlayerProfile[]) {
+  const created: PlayerProfile[] = [];
+  const participants = sale.distribution?.participants.map(person => {
+    if (person.registered || person.paymentMethod !== 'current_account') return person;
+    if (!canUseSaleCredit(person, players) || players.some(player => player.id === person.id))
+      throw new Error('Revisá el cliente de la cuenta corriente.');
+    created.push({ id: person.id, name: person.name, email: person.email || '', phone: person.phone || '',
+      currentAccountEnabled: true, totalBookings: 0, createdAt: new Date().toISOString() });
+    return { ...person, registered: true };
+  });
+  if (!participants || !created.length) return { sale, created };
+  const first = participants[0];
+  return { created, sale: { ...sale, customerType: first.registered ? 'registered' as const : 'guest' as const,
+    customer: { ...sale.customer, id: first.registered ? first.id : undefined },
+    distribution: { ...sale.distribution!, participants } } };
+}
 
 export function saleParticipantAmounts(person: SaleParticipant, gross: number) {
   const waived = person.paymentMethod === 'complimentary' ? gross : person.complimentary?.amount || 0;

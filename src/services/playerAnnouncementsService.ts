@@ -42,6 +42,11 @@ export const playerAnnouncementsService = {
     const { error } = await supabase.rpc('read_player_announcement', { target: id });
     if (error) throw error;
   },
+  async get(id: string): Promise<PlayerAnnouncement> {
+    const { data, error } = await supabase.rpc('player_announcement_detail', { target: id });
+    if (error) throw error;
+    return data;
+  },
 };
 
 export function filterAnnouncementPlayers(players: AnnouncementPlayer[], filter: AnnouncementFilter) {

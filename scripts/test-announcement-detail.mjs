@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '../tmp/stock-test/node_modules/@electric-sql/pglite/dist/index.js';
+
+const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const db=new PGlite();
+try {
+  await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.user',true),'')::uuid $$;
+    CREATE TABLE public.players(id uuid PRIMARY KEY);
+    CREATE TABLE public.user_profiles(id uuid PRIMARY KEY,player_id uuid,role text,is_active boolean);
+    CREATE TABLE public.player_announcements(id uuid PRIMARY KEY,title text,body text,created_at timestamptz);
+    CREATE TABLE public.player_announcement_recipients(announcement_id uuid,user_id uuid,player_id uuid,read_at timestamptz);
+    INSERT INTO public.players VALUES('${id(1)}'),('${id(2)}');
+    INSERT INTO public.user_profiles VALUES('${id(1)}','${id(1)}','player',true),('${id(2)}','${id(2)}','player',true);
+    INSERT INTO public.player_announcements VALUES('${id(100)}','Viejo campeonato','**Mensaje antiguo**','2026-01-01T12:00:00Z');
+    INSERT INTO public.player_announcement_recipients VALUES('${id(100)}','${id(1)}','${id(1)}',NULL);`);
+  for(let n=101;n<=135;n++)await db.query("INSERT INTO public.player_announcements VALUES($1,'Reciente','Mensaje',now())",[id(n)]);
+  await db.exec(readFileSync('supabase/migrations/20261211160000_player_announcement_detail.sql','utf8'));
+  await db.exec(`SELECT set_config('test.user','${id(1)}',false); SET ROLE authenticated;`);
+  const get=async target=>(await db.query('SELECT public.player_announcement_detail($1) item',[target])).rows[0].item;
+  const message=await get(id(100));
+  assert.equal(message.id,id(100));assert.equal(message.body,'**Mensaje antiguo**');assert.equal(message.read_at,null,'Fetching does not mark read');
+  await assert.rejects(get(id(101)),/Notificación no disponible/,'Cannot read another audience');
+  await assert.rejects(get(id(999)),/Notificación no disponible/,'Deleted/missing message is unavailable');
+  await assert.rejects(db.query('SELECT * FROM public.player_announcement_recipients'),/permission denied/,'No direct table access is granted');
+  await db.exec(`RESET ROLE; SELECT set_config('test.user','${id(2)}',false); SET ROLE authenticated;`);
+  await assert.rejects(get(id(100)),/Notificación no disponible/);
+  await db.exec(`RESET ROLE; SELECT set_config('test.user','${id(1)}',false); UPDATE public.user_profiles SET is_active=false WHERE id='${id(1)}'; SET ROLE authenticated;`);
+  await assert.rejects(get(id(100)),/Notificación no disponible/);
+  await db.exec(`RESET ROLE; UPDATE public.user_profiles SET is_active=true,role='admin' WHERE id='${id(1)}'; SET ROLE authenticated;`);
+  await assert.rejects(get(id(100)),/Notificación no disponible/);
+  await db.exec(`RESET ROLE; UPDATE public.user_profiles SET role='player',player_id='${id(2)}' WHERE id='${id(1)}'; SET ROLE authenticated;`);
+  await assert.rejects(get(id(100)),/Notificación no disponible/,'Changed player association cannot access old inbox');
+  await db.exec(`RESET ROLE; UPDATE public.user_profiles SET player_id='${id(1)}' WHERE id='${id(1)}'; UPDATE public.player_announcement_recipients SET read_at='2026-12-11T12:00:00Z'; SET ROLE authenticated;`);
+  assert.equal(new Date((await get(id(100))).read_at).toISOString(),'2026-12-11T12:00:00.000Z','Already-read messages can still be opened');
+  await db.exec('RESET ROLE; SET ROLE anon');
+  await assert.rejects(get(id(100)),/permission denied/);
+  console.log('PASS: exact old message outside feed page, no implicit read, recipient-only access, inactive/admin/changed-player rejection and anonymous denial.');
+} finally { await db.close(); }

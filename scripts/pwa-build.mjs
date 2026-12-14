@@ -51,6 +51,16 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = clients.find(client => client.url.startsWith(self.registration.scope));
+    if (announcement && existing) {
+      // Persist the target through app startup and authentication. A message
+      // sent only via postMessage could be lost before the app is mounted.
+      try {
+        const navigated = await existing.navigate(url.href);
+        if (navigated) { await navigated.focus(); return; }
+      } catch { /* Open the same safe deep link in a new window below. */ }
+      await self.clients.openWindow(url.href);
+      return;
+    }
     if (existing) {
       await existing.focus();
       existing.postMessage({ type: announcement ? 'OPEN_PLAYER_ANNOUNCEMENT' : reminder ? 'OPEN_PLAYER_BOOKING_REMINDER' : 'OPEN_BOOKING_NOTIFICATION', id: announcement ? announcementId : reminder ? bookingId : id });

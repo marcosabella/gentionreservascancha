@@ -6,7 +6,7 @@ import { CreditCard, Plus, Search, Calendar, Filter, Eye, Trash2, Printer, Credi
 import { printSaleTicket } from '../utils/saleTicket';
 import { Sale, Booking } from '../types';
 import { formatCurrency, formatDate } from '../utils/timeSlots';
-import { getSalePaymentTotals, isSaleInPeriod, matchesSalePayment, salesPaymentMethods, summarizeSales } from '../utils/salesReport';
+import { getSalePaymentTotals, isSaleInPeriod, matchesSalePayment, salesPaymentMethods } from '../utils/salesReport';
 import type { SalesPaymentFilter } from '../utils/salesReport';
 import { bookingNetTotal, bookingComplimentaryTotal } from '../utils/bookingComplimentary';
 import { saleNetTotal, saleComplimentaryTotal } from '../utils/saleDistribution';
@@ -101,7 +101,6 @@ const SalesList: React.FC<SalesListProps> = ({
     return matchesSearch && matchesType && matchesSaleType && matchesDate && matchesSalePayment(sale, paymentFilter);
   });
 
-  const summary = summarizeSales(filteredSales);
   const { paginatedItems, pagination } = usePagination(
     filteredSales, JSON.stringify([searchTerm, filterType, saleTypeFilter, paymentFilter, dateFrom, dateTo])
   );
@@ -206,23 +205,6 @@ const SalesList: React.FC<SalesListProps> = ({
           className="font-medium text-green-700 hover:text-green-800">Limpiar filtros</button>
       </div>
       {invalidPeriod && <p role="alert" className="text-sm text-red-600">La fecha desde debe ser anterior o igual a la fecha hasta.</p>}
-
-      <section aria-label="Totales del período" className="space-y-3">
-        <h3 className="text-lg font-semibold text-gray-900">Totales del período</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-          <div className="rounded-lg border border-green-200 bg-green-50 p-4">
-            <p className="text-sm font-medium text-green-800">Total del período</p>
-            <p className="mt-1 text-xl font-bold text-green-800">{formatCurrency(summary.total)}</p>
-          </div>
-          {salesPaymentMethods.map(method => (
-            <div key={method.id} className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-sm text-gray-600">{method.label}</p>
-              <p className="mt-1 text-xl font-bold text-gray-900">{formatCurrency(summary.payments[method.id])}</p>
-            </div>
-          ))}
-        </div>
-        {summary.payments.unassigned > 0 && <p className="text-sm text-amber-800">Sin medio de pago registrado: {formatCurrency(summary.payments.unassigned)}</p>}
-      </section>
 
       {/* Sales Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
