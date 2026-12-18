@@ -1,0 +1,69 @@
+{
+  "project": "qsvdpdifygmzdawxfyqv",
+  "before": {
+    "active_admins": 1,
+    "active_sessions": null,
+    "compatible_employee_wrapper": true,
+    "counts": {
+      "accounts": 0,
+      "bookings": 8,
+      "cash_amount": 122000,
+      "cash_movements": 4,
+      "cash_sessions": 2,
+      "players": 21,
+      "sales": 0,
+      "stock_movements": 0
+    },
+    "digest": "918a95350b4729f9b66923282ca0c312",
+    "installed": true,
+    "locations": [
+      {
+        "id": "2fe73c9c-92ae-4932-a245-3d1cff616055",
+        "name": "CAAM"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "R24"
+      }
+    ],
+    "migration": "cash_by_location"
+  },
+  "after": {
+    "active_admins": 1,
+    "active_sessions": null,
+    "compatible_employee_wrapper": true,
+    "counts": {
+      "accounts": 0,
+      "bookings": 8,
+      "cash_amount": 122000,
+      "cash_movements": 4,
+      "cash_sessions": 2,
+      "players": 21,
+      "sales": 0,
+      "stock_movements": 0
+    },
+    "digest": "918a95350b4729f9b66923282ca0c312",
+    "installed": true,
+    "locations": [
+      {
+        "id": "2fe73c9c-92ae-4932-a245-3d1cff616055",
+        "name": "CAAM"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "R24"
+      }
+    ],
+    "migration": "cash_by_location"
+  },
+  "checks": {
+    "active_general": 0,
+    "basic_command": false,
+    "commands": true,
+    "direct_receipt": false,
+    "direct_update": false,
+    "open_index": "CREATE UNIQUE INDEX cash_one_open ON public.cash_sessions USING btree (stock_location_id) WHERE ((closed_at IS NULL) AND (deleted_at IS NULL))",
+    "restrictive_policies": 3
+  },
+  "at": "2026-12-18T14:22:01.577Z"
+}

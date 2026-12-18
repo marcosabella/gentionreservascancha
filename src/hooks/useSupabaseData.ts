@@ -331,6 +331,7 @@ export const useSupabaseData = (user: AuthUser | null = null) => {
         time: entry.time,
         relatedBookingId: entry.related_booking_id,
         relatedSaleId: entry.related_sale_id,
+        stockLocationId: entry.stock_location_id,
         paymentMethod: entry.payment_method as any,
         createdAt: entry.created_at
       })));

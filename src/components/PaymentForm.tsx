@@ -3,7 +3,8 @@ import { Save, X, CreditCard, DollarSign } from 'lucide-react';
 import { PlayerProfile, CurrentAccountEntry } from '../types';
 import { formatCurrency } from '../utils/timeSlots';
 import { getArgentinaDateString, getArgentinaTimeString } from '../utils/date';
-import { calculatePlayerBalance } from '../data/currentAccounts';
+import { cashByLocationEnabled } from '../config/complex';
+import { useInventory } from '../config/InventoryContext';
 
 interface PaymentFormProps {
   player: PlayerProfile;
@@ -18,6 +19,9 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
   onSave, 
   onCancel 
 }) => {
+  const inventory = useInventory();
+  const [chosenLocation, setChosenLocation] = useState(inventory.activeLocationId);
+  const locationId = inventory.locations.some(location => location.id === chosenLocation) ? chosenLocation : inventory.locations[0]?.id ?? '';
   const [formData, setFormData] = useState({
     amount: Math.abs(currentBalance), // Sugerir pagar toda la deuda
     description: 'Pago cuenta corriente',
@@ -28,6 +32,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
+    if (cashByLocationEnabled && (!inventory.available || !locationId)) return;
     
     if (formData.amount <= 0) {
       alert('El monto debe ser mayor a cero');
@@ -41,7 +46,8 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
       description: formData.description,
       date: getArgentinaDateString(),
       time: getArgentinaTimeString(),
-      paymentMethod: formData.paymentMethod
+      paymentMethod: formData.paymentMethod,
+      ...(cashByLocationEnabled ? { stockLocationId: locationId } : {})
     };
 
     try { setIsSaving(true); await onSave(payment); }
@@ -92,6 +98,13 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {cashByLocationEnabled && <label className="block text-sm font-medium text-gray-700">Sede donde se cobra
+              <select required value={locationId} disabled={isSaving || !inventory.available} onChange={event => setChosenLocation(event.target.value)} className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-3">
+                <option value="" disabled>Seleccioná una sede</option>
+                {inventory.locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-gray-500">El pago ingresará en la caja abierta de esta sede.</span>
+            </label>}
             {/* Amount */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -192,7 +205,7 @@ const PaymentForm: React.FC<PaymentFormProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={isSaving}
+                disabled={isSaving || cashByLocationEnabled && (!inventory.available || !locationId)}
                 className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors flex items-center justify-center space-x-2"
               >
                 <Save className="w-5 h-5" />

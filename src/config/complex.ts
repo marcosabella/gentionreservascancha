@@ -6,6 +6,8 @@ const configuredLocations = import.meta.env?.VITE_ENABLE_LOCATIONS?.trim().toLow
 export const locationManagementEnabled = configuredLocations === undefined
   ? complexName.toUpperCase() === 'R24 PADEL'
   : configuredLocations === 'true';
+// Cash registers by site are introduced only for R24.
+export const cashByLocationEnabled = locationManagementEnabled && complexName.toUpperCase() === 'R24 PADEL';
 
 const logos: Record<string, string> = {
   'PADEL CENTER': 'logo-padel-center-transparente.png',

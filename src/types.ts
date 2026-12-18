@@ -201,6 +201,7 @@ export interface SaleItem {
 
 export interface CurrentAccountEntry {
   id: string;
+  stockLocationId?: string;
   playerId: string;
   type: 'debit' | 'credit'; // debit = debe, credit = pago
   amount: number;

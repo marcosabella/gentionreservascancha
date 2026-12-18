@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const bundle = buildSync({ stdin: { contents: "export {default as BookingDetail} from './src/components/BookingDetailContent'; export {default as CashDetail} from './src/components/CashMovementDetail';", resolveDir: process.cwd(), loader: 'tsx' },
   bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic', external: ['react', 'react-dom', 'lucide-react'],
-  define: { 'import.meta.env.VITE_COMPLEX_NAME': '"PADEL CENTER"', 'import.meta.env.BASE_URL': '"/"' },
+  define: { 'import.meta.env': '{"VITE_COMPLEX_NAME":"PADEL CENTER","BASE_URL":"/"}' },
 });
 const module = { exports: {} };
 runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, require: createRequire(import.meta.url), console });

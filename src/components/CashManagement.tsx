@@ -8,6 +8,8 @@ import type { AuthUser } from '../types';
 import type { CashMovement, CashSession, CashAudit } from '../types/cash';
 import { cashService } from '../services/cashService';
 import { hasPermission } from '../config/permissions';
+import { cashByLocationEnabled } from '../config/complex';
+import { useInventory } from '../config/InventoryContext';
 import { cashDate, cashTotals, cashCsv, cashReportHtml, cashMethodLabels, cashKindLabels, cashSourceLabels, money } from '../utils/cash';
 
 const inputClass = 'w-full rounded-lg border border-gray-300 px-3 py-2 focus:ring-2 focus:ring-green-500';
@@ -17,6 +19,12 @@ const message = (error: unknown) => error && typeof error === 'object' && 'messa
 const localDay = (date: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(date));
 
 export default function CashManagement({ user }: { user: AuthUser }) {
+  const inventory = useInventory();
+  const [locationChoice, setLocationChoice] = useState(inventory.activeLocationId);
+  const locationId = inventory.locations.some(location => location.id === locationChoice) ? locationChoice : inventory.locations.find(location => location.is_default)?.id ?? inventory.locations[0]?.id ?? '';
+  const scope = cashByLocationEnabled ? locationId : undefined;
+  const locationName = inventory.locations.find(location => location.id === locationId)?.name ?? '';
+  const locationReady = !cashByLocationEnabled || (inventory.available && Boolean(locationId));
   const [sessions, setSessions] = useState<CashSession[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [movements, setMovements] = useState<CashMovement[]>([]);
@@ -47,7 +55,8 @@ export default function CashManagement({ user }: { user: AuthUser }) {
     const request = ++requestRef.current;
     setLoading(true);
     try {
-      const next = await cashService.sessions();
+      if (!locationReady) { setSessions([]); setSelectedId(''); setMovements([]); setAudit([]); return; }
+      const next = await cashService.sessions(scope);
       const preferred = preferredId ?? selectedRef.current;
       const selected = next.find(s => s.id === preferred) ?? next.find(s => !s.closed_at && !s.deleted_at) ?? next.find(s => !s.deleted_at);
       const [entries, changes] = selected ? await Promise.all([cashService.movements(selected.id), cashService.audit(selected.id)]) : [[], []];
@@ -56,7 +65,7 @@ export default function CashManagement({ user }: { user: AuthUser }) {
       setMovements(entries); setAudit(changes); setError('');
     } catch (caught) { if (request === requestRef.current) setError(message(caught)); }
     finally { if (request === requestRef.current) setLoading(false); }
-  }, []);
+  }, [scope, locationReady]);
 
   useEffect(() => {
     const request = requestRef;
@@ -70,12 +79,14 @@ export default function CashManagement({ user }: { user: AuthUser }) {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh, modal, pending]);
 
-  const selected = sessions.find(s => s.id === selectedId);
-  const open = sessions.find(s => !s.closed_at && !s.deleted_at);
+  const scopedSessions = sessions.filter(session => !cashByLocationEnabled || session.stock_location_id === scope);
+  const rawSelected = scopedSessions.find(s => s.id === selectedId);
+  const selected = rawSelected && cashByLocationEnabled ? { ...rawSelected, stock_location_name: locationName } : rawSelected;
+  const open = scopedSessions.find(s => !s.closed_at && !s.deleted_at);
   const totals = selected ? cashTotals(selected, movements) : null;
   const detailRow = detail ? cashMovementRows(movements).find(row => row.entries.some(entry => entry.id === detail.id)) ?? detail : null;
   const reversed = new Set(movements.map(m => m.reversal_of).filter(Boolean));
-  const history = sessions.filter(s => (showDeleted || !s.deleted_at) && (!from || localDay(s.opened_at) >= from) && (!to || localDay(s.opened_at) <= to));
+  const history = scopedSessions.filter(s => (showDeleted || !s.deleted_at) && (!from || localDay(s.opened_at) >= from) && (!to || localDay(s.opened_at) <= to));
   const visible = cashMovementRows(movements).filter(m => (method === 'all' || m.amounts[method as keyof typeof m.amounts] !== 0) &&
     `${m.source_name ?? ''} ${m.description} ${(m.source_detail ?? []).join(' ')} ${m.actor_name} ${m.source_id ?? ''} ${m.source_type ? cashSourceLabels[m.source_type] : 'Manual'}`.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es')));
   const visibleTotals = visible.reduce((totals, row) => ({
@@ -95,7 +106,8 @@ export default function CashManagement({ user }: { user: AuthUser }) {
     if (pending) return;
     setPending(true); setError(''); setSuccess('');
     try {
-      const payload: Record<string, unknown> = { sessionId: selected?.id, notes: notes.trim() };
+      if (!locationReady) throw new Error('Seleccioná una sede para abrir la caja.');
+      const payload: Record<string, unknown> = { sessionId: selected?.id, notes: notes.trim(), ...(cashByLocationEnabled ? { locationId: scope } : {}) };
       if (modal === 'open' || modal === 'move' || modal === 'edit') payload.amount = Number(amount);
       if (modal === 'edit') payload.openingNotes = openingNotes;
       if (modal === 'move') payload.kind = kind;
@@ -129,13 +141,26 @@ export default function CashManagement({ user }: { user: AuthUser }) {
       <div><h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900"><Banknote className="h-7 w-7 text-green-600" /> Caja</h1><p className="mt-1 text-sm text-gray-600">Apertura, cobros, movimientos y rendición del efectivo.</p></div>
       <div className="flex flex-wrap gap-2">
         <button className={`${buttonClass} border bg-white`} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Actualizar</button>
-        {!open && can('open') && <button disabled={loading || pending || Boolean(error)} className={`${buttonClass} bg-green-600 text-white`} onClick={() => showModal('open')}><Plus className="h-4 w-4" /> Abrir caja</button>}
+        {!open && can('open') && <button disabled={loading || pending || Boolean(error) || !locationReady} className={`${buttonClass} bg-green-600 text-white`} onClick={() => showModal('open')}><Plus className="h-4 w-4" /> Abrir caja</button>}
         {open && selected?.id !== open.id && <button className={`${buttonClass} bg-green-100 text-green-800`} onClick={() => void refresh(open.id)}>Ir a caja abierta</button>}
       </div>
     </div>
+    {cashByLocationEnabled && <section className="rounded-xl border border-gray-200 bg-white p-4">
+      <label className="block max-w-md text-sm font-medium text-gray-700">Sede de la caja
+        <select aria-label="Sede de la caja" value={locationId} disabled={pending || Boolean(modal)} className={`${inputClass} mt-2`} onChange={event => {
+          requestRef.current++; selectedRef.current = ''; setSessions([]); setSelectedId(''); setMovements([]); setAudit([]); setDetail(null); setSuccess(''); setError(''); setLoading(true); setLocationChoice(event.target.value);
+          inventory.setActiveLocationId(event.target.value);
+        }}>
+          <option value="" disabled>Seleccioná una sede</option>
+          {inventory.locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+        </select>
+      </label>
+      <p className="mt-2 text-sm text-gray-600">Cada sede tiene su apertura, movimientos y cierre independientes.</p>
+      {!locationReady && <p role="alert" className="mt-2 text-sm text-amber-800">No se pudieron cargar las sedes. Actualizá los datos antes de abrir una caja.</p>}
+    </section>}
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{error}</div>}
     {success && <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">{success}</div>}
-    {!open && !loading && !error && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">No hay una caja abierta. Para registrar cobros en efectivo, tarjeta o transferencia, primero abrí la caja con el fondo inicial disponible.</div>}
+    {!open && !loading && !error && locationReady && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">No hay una caja abierta{cashByLocationEnabled ? ` en ${locationName}` : ''}. Para registrar cobros en efectivo, tarjeta o transferencia, primero abrí la caja con el fondo inicial disponible.</div>}
     {(can('report') || can('edit') || can('delete') || can('reopen')) && <section className="rounded-xl border border-gray-200 bg-white p-4">
       <h2 className="mb-3 font-semibold text-gray-900">Historial de cajas</h2>
       <div className="grid gap-3 md:grid-cols-[1fr_1fr_2fr]">
@@ -150,6 +175,7 @@ export default function CashManagement({ user }: { user: AuthUser }) {
     </section>}
     {selected && totals && <>
       <section className="rounded-xl border border-gray-200 bg-white p-5">
+        {cashByLocationEnabled && <p className="mb-2 font-semibold text-green-800">Sede: {locationName}</p>}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><div className="flex items-center gap-2"><h2 className="text-lg font-semibold">Caja del {cashDate(selected.opened_at)}</h2><span className={`rounded-full px-2 py-1 text-xs font-medium ${selected.closed_at ? 'bg-gray-100 text-gray-700' : 'bg-green-100 text-green-800'}`}>{selected.deleted_at ? 'Eliminada' : selected.closed_at ? 'Cerrada' : 'Abierta'}</span></div>
             <p className="mt-1 text-sm text-gray-600">Abrió {selected.opened_by_name}{selected.closed_at ? ` · Cerró ${selected.closed_by_name} · ${cashDate(selected.closed_at)}` : ''}</p>
@@ -205,6 +231,7 @@ export default function CashManagement({ user }: { user: AuthUser }) {
     {modal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-labelledby="cash-dialog-title" className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
       <div className="mb-4 flex items-center justify-between"><h2 id="cash-dialog-title" className="text-xl font-semibold">{modal === 'open' ? 'Abrir caja' : modal === 'move' ? 'Movimiento de efectivo' : modal === 'close' ? 'Arqueo y cierre de caja' : modal === 'edit' ? 'Modificar caja' : modal === 'delete' ? 'Eliminar caja' : modal === 'reopen' ? 'Reabrir caja' : 'Anular movimiento manual'}</h2><button type="button" aria-label="Cerrar" disabled={pending} onClick={() => setModal(null)}><X className="h-5 w-5" /></button></div>
       <form onSubmit={submit} className="space-y-4">
+        {cashByLocationEnabled && <p className="rounded-lg bg-green-50 p-3 font-medium text-green-900">Sede: {locationName}</p>}
         {modal === 'open' && <p className="text-sm text-gray-600">Contá el efectivo que hay en caja antes de comenzar. Este fondo no se contabiliza como una venta.</p>}
         {modal === 'edit' && <><p className="text-sm text-gray-600">Podés corregir el fondo inicial y sus observaciones. Si la caja está cerrada, se recalculan el efectivo esperado y la diferencia conservando el importe contado. El cambio queda auditado.</p><label className="block text-sm">Observaciones de apertura<textarea className={inputClass} value={openingNotes} onChange={e => setOpeningNotes(e.target.value)} maxLength={1000} /></label></>}
         {modal === 'delete' && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Esta caja quedará eliminada y dejará de estar activa. Sus cobros y su historial se conservarán para auditoría; no se borran las ventas ni se devuelve efectivo. Verificá la rendición antes de confirmar.</p>}

@@ -1,5 +1,7 @@
 export interface CashSession {
   id: string;
+  stock_location_id?: string | null;
+  stock_location_name?: string;
   opened_at: string;
   opened_by_name: string;
   opening_amount: number;

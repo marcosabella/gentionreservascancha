@@ -13,11 +13,14 @@ export const cashService = {
     }
     return entries;
   },
-  async sessions(): Promise<CashSession[]> {
+  async sessions(locationId?: string | null): Promise<CashSession[]> {
     const sessions: CashSession[] = [];
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await supabase.from('cash_sessions').select('*')
-        .order('opened_at', { ascending: false }).order('id').range(offset, offset + 499);
+      // Selecting the column explicitly also prevents an old R24 database from
+      // silently opening a general register before its migration is installed.
+      let query = supabase.from('cash_sessions').select(locationId === undefined ? '*' : '*,stock_location_id');
+      if (locationId !== undefined) query = locationId === null ? query.is('stock_location_id', null) : query.eq('stock_location_id', locationId);
+      const { data, error } = await query.order('opened_at', { ascending: false }).order('id').range(offset, offset + 499);
       if (error) throw error;
       sessions.push(...(data ?? []));
       if (!data || data.length < 500) break;

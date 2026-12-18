@@ -940,6 +940,7 @@ export const currentAccountService = {
         time: entry.time,
         related_booking_id: entry.relatedBookingId,
         related_sale_id: entry.relatedSaleId,
+        ...(entry.stockLocationId ? { stock_location_id: entry.stockLocationId } : {}),
         payment_method: entry.paymentMethod
       })
       .select()
@@ -962,6 +963,7 @@ export const currentAccountService = {
         time: entry.time,
         related_booking_id: entry.relatedBookingId,
         related_sale_id: entry.relatedSaleId,
+        ...(entry.stockLocationId ? { stock_location_id: entry.stockLocationId } : {}),
         payment_method: entry.paymentMethod
       })
       .eq('id', id);
